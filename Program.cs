@@ -1,4 +1,6 @@
 using System.Net.Http.Headers;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using FabricaWebRender.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -6,6 +8,36 @@ var builder = WebApplication.CreateBuilder(args);
 // Adicionar serviços ao container (MVC)
 builder.Services.AddControllersWithViews();
 builder.Services.AddTransient<SupabaseEstoqueService>();
+builder.Services.AddTransient<AmostrasMicrobiaService>();
+
+builder.Services
+    .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.LoginPath = "/Amostras/Login";
+        options.Cookie.Name = "FabricaWeb.Amostras";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+        options.Cookie.SameSite = SameSiteMode.Strict;
+        options.ExpireTimeSpan = TimeSpan.FromHours(8);
+        options.SlidingExpiration = true;
+    });
+
+builder.Services.AddAuthorization();
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("amostras-login", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            "amostras-login",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                AutoReplenishment = true,
+                PermitLimit = 5,
+                QueueLimit = 0,
+                Window = TimeSpan.FromMinutes(15)
+            }));
+});
 
 var supabaseUrl = builder.Configuration["Supabase:Url"];
 if (!Uri.TryCreate(supabaseUrl, UriKind.Absolute, out var supabaseBaseUri) ||
@@ -44,6 +76,8 @@ app.UseStaticFiles();
 
 app.UseRouting();
 
+app.UseRateLimiter();
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllerRoute(

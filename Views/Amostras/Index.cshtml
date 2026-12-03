@@ -1,0 +1,168 @@
+@model fabricawebrender.Models.AmostraMicrobiaPageViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Amostras para laboratório";
+    var cultura = CultureInfo.GetCultureInfo("pt-BR");
+}
+
+<style>
+    .amostra-card { border-radius: 1rem; }
+    .amostra-card .form-control, .amostra-card .form-select { min-height: 46px; }
+</style>
+
+<div class="container py-3 py-md-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+        <div>
+            <span class="badge rounded-pill text-bg-primary mb-2">CONTROLE DE QUALIDADE</span>
+            <h1 class="h2 mb-1">Amostras para laboratório</h1>
+            <p class="text-secondary mb-0">Uma amostra por OP/lote · Laboratório: Microbia L</p>
+        </div>
+        <form method="post" asp-controller="Amostras" asp-action="Logout">
+            <button type="submit" class="btn btn-outline-secondary">Sair</button>
+        </form>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(Model.Mensagem))
+    {
+        <div class="alert alert-info" role="status">@Model.Mensagem</div>
+    }
+
+    <div class="row g-3 mb-4">
+        <div class="col-6">
+            <div class="card h-100 border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="small text-secondary">Aguardando conclusão</div>
+                    <div class="fs-3 fw-bold text-warning">@Model.TotalPendentes.ToString("N0", cultura)</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6">
+            <div class="card h-100 border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="small text-secondary">Laudo recebido / encerradas</div>
+                    <div class="fs-3 fw-bold text-success">@Model.TotalLaudosRecebidos.ToString("N0", cultura)</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <form method="get" asp-controller="Amostras" asp-action="Index" class="mb-4">
+        <label for="pesquisa" class="form-label fw-semibold">Buscar por OP ou lote</label>
+        <div class="input-group">
+            <input id="pesquisa" name="pesquisa" value="@Model.Pesquisa" class="form-control"
+                   placeholder="Número da OP ou identificação do lote" />
+            <button class="btn btn-primary" type="submit">Buscar</button>
+            @if (!string.IsNullOrWhiteSpace(Model.Pesquisa))
+            {
+                <a asp-controller="Amostras" asp-action="Index" class="btn btn-outline-secondary">Limpar</a>
+            }
+        </div>
+    </form>
+
+    @if (Model.Amostras.Count == 0)
+    {
+        <div class="alert alert-light border">
+            Não há OPs no histórico sincronizado para exibir. Confira se a sincronização com o Supabase está ativa.
+        </div>
+    }
+    else
+    {
+        @foreach (var amostra in Model.Amostras)
+        {
+            var badgeClass = amostra.Status switch
+            {
+                "Pendente" => "text-bg-warning",
+                "Separada" => "text-bg-info",
+                "Enviada" => "text-bg-primary",
+                "Laudo recebido" => "text-bg-success",
+                "Encerrada" => "text-bg-dark",
+                _ => "text-bg-secondary"
+            };
+
+            <section class="card amostra-card border-0 shadow-sm mb-3">
+                <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
+                    <div>
+                        <span class="badge text-bg-dark">OP @amostra.IdOrdem</span>
+                        <strong class="ms-1">@(!string.IsNullOrWhiteSpace(amostra.Lote) ? amostra.Lote : "Lote não informado")</strong>
+                        <small class="d-block text-secondary mt-1">
+                            Aberta em @(amostra.DataCriacao?.ToString("dd/MM/yyyy HH:mm") ?? "data não informada")
+                            @if (!string.IsNullOrWhiteSpace(amostra.Produto))
+                            {
+                                <span> · @amostra.Produto</span>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(amostra.StatusOrdem))
+                            {
+                                <span> · OP @amostra.StatusOrdem</span>
+                            }
+                        </small>
+                    </div>
+                    <span class="badge rounded-pill @badgeClass">@amostra.Status</span>
+                </div>
+                <div class="card-body">
+                    <form method="post" enctype="multipart/form-data"
+                          asp-controller="Amostras" asp-action="Salvar" class="row g-3">
+                        <input type="hidden" name="IdOrdem" value="@amostra.IdOrdem" />
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label fw-semibold" for="status-@amostra.IdOrdem">Situação da amostra</label>
+                            <select class="form-select" id="status-@amostra.IdOrdem" name="Status" required>
+                                @foreach (string status in new[] { "Pendente", "Separada", "Enviada", "Laudo recebido", "Encerrada" })
+                                {
+                                    <option value="@status" selected="@(amostra.Status == status ? "selected" : null)">@status</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label fw-semibold" for="data-@amostra.IdOrdem">Data de envio</label>
+                            <input class="form-control" id="data-@amostra.IdOrdem" type="date" name="DataEnvio"
+                                   value="@amostra.DataEnvio?.ToString("yyyy-MM-dd")" />
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label fw-semibold" for="previsto-@amostra.IdOrdem">Previsão do laudo</label>
+                            <input class="form-control" id="previsto-@amostra.IdOrdem" type="date" name="DataPrevistaLaudo"
+                                   value="@amostra.DataPrevistaLaudo?.ToString("yyyy-MM-dd")" />
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold" for="protocolo-@amostra.IdOrdem">Protocolo / identificação na Microbia L</label>
+                            <input class="form-control" id="protocolo-@amostra.IdOrdem" name="ProtocoloLaboratorio"
+                                   value="@amostra.ProtocoloLaboratorio" maxlength="100" />
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold" for="laudo-@amostra.IdOrdem">Anexar laudo em PDF (máximo 10 MB)</label>
+                            <input class="form-control" id="laudo-@amostra.IdOrdem" type="file" name="Laudo"
+                                   accept="application/pdf,.pdf" />
+                            @if (amostra.TemLaudo)
+                            {
+                                <a class="btn btn-sm btn-outline-primary mt-2"
+                                   asp-controller="Amostras" asp-action="BaixarLaudo"
+                                   asp-route-idOrdem="@amostra.IdOrdem">Baixar laudo anexado</a>
+                            }
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold" for="resultado-@amostra.IdOrdem">Resultado ou resumo do laudo</label>
+                            <textarea class="form-control" id="resultado-@amostra.IdOrdem" name="Resultado"
+                                      rows="2" maxlength="2000">@amostra.Resultado</textarea>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold" for="observacoes-@amostra.IdOrdem">Observações</label>
+                            <textarea class="form-control" id="observacoes-@amostra.IdOrdem" name="Observacoes"
+                                      rows="2" maxlength="1000">@amostra.Observacoes</textarea>
+                        </div>
+                        <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <small class="text-secondary">
+                                @if (amostra.AcompanhamentoSalvo)
+                                {
+                                    <span>Acompanhamento registrado</span>
+                                }
+                                else
+                                {
+                                    <span>Aguardando primeiro registro</span>
+                                }
+                            </small>
+                            <button type="submit" class="btn btn-primary px-4">Salvar acompanhamento</button>
+                        </div>
+                    </form>
+                </div>
+            </section>
+        }
+    }
+</div>
