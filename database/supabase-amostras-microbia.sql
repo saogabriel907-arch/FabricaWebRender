@@ -22,6 +22,20 @@ ALTER TABLE public.amostras_microbia
     ADD COLUMN IF NOT EXISTS data_prevista_laudo date,
     ADD COLUMN IF NOT EXISTS laudo_path text NOT NULL DEFAULT '';
 
+ALTER TABLE public.amostras_microbia
+    DROP CONSTRAINT IF EXISTS amostras_microbia_status_check;
+
+ALTER TABLE public.amostras_microbia
+    ADD CONSTRAINT amostras_microbia_status_check
+        CHECK (status IN (
+            'Pendente',
+            'Separada',
+            'Enviada',
+            'Laudo recebido',
+            'Encerrada',
+            'Dispensada'
+        ));
+
 CREATE INDEX IF NOT EXISTS idx_amostras_microbia_status_updated
     ON public.amostras_microbia (status, updated_at DESC);
 

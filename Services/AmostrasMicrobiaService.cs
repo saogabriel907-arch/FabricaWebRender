@@ -22,7 +22,8 @@ public sealed class AmostrasMicrobiaService
         "Separada",
         "Enviada",
         "Laudo recebido",
-        "Encerrada"
+        "Encerrada",
+        "Dispensada"
     };
 
     private static readonly JsonSerializerOptions JsonOptions = new()
