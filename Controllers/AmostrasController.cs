@@ -173,21 +173,41 @@ public sealed class AmostrasController : Controller
 
         if (!ModelState.IsValid)
         {
-            TempData["Mensagem"] = "Revise os campos: há dados obrigatórios ou longos demais.";
-            return RedirectToAction(nameof(Index));
+            string camposInvalidos = string.Join(
+                ", ",
+                ModelState
+                    .Where(item => item.Value?.Errors.Count > 0)
+                    .Select(item => item.Key)
+                    .Where(campo => !string.IsNullOrWhiteSpace(campo))
+                    .Distinct(StringComparer.Ordinal)
+                    .Take(5));
+            _logger.LogWarning(
+                "Acompanhamento da OP {IdOrdem} não passou na validação. Campos inválidos: {Campos}",
+                model.IdOrdem,
+                camposInvalidos);
+            TempData["Mensagem"] = string.IsNullOrWhiteSpace(camposInvalidos)
+                ? "Não foi possível salvar. Revise os campos e tente novamente."
+                : $"Não foi possível salvar. Revise: {camposInvalidos}.";
+            return RedirectToAction(
+                nameof(Index),
+                new { pesquisa = model.IdOrdem.ToString() });
         }
 
         try
         {
             await _service.SalvarAsync(model, model.Laudo, cancellationToken);
             TempData["Mensagem"] = $"Acompanhamento da OP {model.IdOrdem} salvo.";
-            return RedirectToAction(nameof(Index));
+            return RedirectToAction(
+                nameof(Index),
+                new { pesquisa = model.IdOrdem.ToString() });
         }
         catch (ArgumentException ex)
         {
             _logger.LogWarning(ex, "Dados inválidos ao salvar a amostra da OP {IdOrdem}.", model.IdOrdem);
             TempData["Mensagem"] = ex.Message;
-            return RedirectToAction(nameof(Index));
+            return RedirectToAction(
+                nameof(Index),
+                new { pesquisa = model.IdOrdem.ToString() });
         }
         catch (KeyNotFoundException ex)
         {
