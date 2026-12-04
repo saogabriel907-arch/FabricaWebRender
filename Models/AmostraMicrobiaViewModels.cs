@@ -46,13 +46,13 @@ public sealed class AtualizarAmostraMicrobiaViewModel
     public DateOnly? DataPrevistaLaudo { get; set; }
 
     [StringLength(100)]
-    public string ProtocoloLaboratorio { get; set; } = string.Empty;
+    public string? ProtocoloLaboratorio { get; set; }
 
     [StringLength(2000)]
-    public string Resultado { get; set; } = string.Empty;
+    public string? Resultado { get; set; }
 
     [StringLength(1000)]
-    public string Observacoes { get; set; } = string.Empty;
+    public string? Observacoes { get; set; }
 
     public IFormFile? Laudo { get; set; }
 }
