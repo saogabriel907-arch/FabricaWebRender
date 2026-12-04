@@ -13,6 +13,7 @@ public sealed class AmostrasMicrobiaService
     private const string BucketLaudos = "laudos-microbia";
     private const long TamanhoMaximoLaudo = 10 * 1024 * 1024;
     private const int PageSize = 500;
+    private static readonly DateOnly DataInicioControle = new(2026, 12, 3);
     private static readonly TimeZoneInfo FusoBrasilia =
         TimeZoneInfo.FindSystemTimeZoneById(
             OperatingSystem.IsWindows() ? "E. South America Standard Time" : "America/Sao_Paulo");
@@ -47,18 +48,18 @@ public sealed class AmostrasMicrobiaService
         CancellationToken cancellationToken = default)
     {
         using HttpClient client = CriarClienteAdmin();
-        DateTime hojeBrasilia = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, FusoBrasilia).Date;
-        DateTime inicioHojeUtc = TimeZoneInfo.ConvertTimeToUtc(
-            DateTime.SpecifyKind(hojeBrasilia, DateTimeKind.Unspecified),
+        DateTime inicioControleBrasilia = DataInicioControle.ToDateTime(TimeOnly.MinValue);
+        DateTime inicioControleUtc = TimeZoneInfo.ConvertTimeToUtc(
+            DateTime.SpecifyKind(inicioControleBrasilia, DateTimeKind.Unspecified),
             FusoBrasilia);
-        string inicioHoje = inicioHojeUtc.ToString(
+        string inicioControle = inicioControleUtc.ToString(
             "yyyy-MM-dd'T'HH:mm:ss'Z'",
             System.Globalization.CultureInfo.InvariantCulture);
         List<OrdemDto> ordens = await ObterTodasAsync<OrdemDto>(
             client,
             "rastreabilidade_ordens",
             "select=id_ordem,lote,status,data_criacao,produtos",
-            $"data_criacao=gte.{Uri.EscapeDataString(inicioHoje)}",
+            $"data_criacao=gte.{Uri.EscapeDataString(inicioControle)}",
             "order=data_criacao.desc,id_ordem.desc",
             cancellationToken);
         List<AmostraDto> acompanhamentos = await ObterTodasAsync<AmostraDto>(
