@@ -96,6 +96,7 @@ public sealed class AmostrasController : Controller
     [HttpGet]
     public async Task<IActionResult> Index(
         string? pesquisa = null,
+        bool mostrarDispensadas = false,
         CancellationToken cancellationToken = default)
     {
         try
@@ -106,13 +107,17 @@ public sealed class AmostrasController : Controller
             var model = new AmostraMicrobiaPageViewModel
             {
                 Pesquisa = termo,
+                MostrarDispensadas = mostrarDispensadas,
                 Mensagem = TempData["Mensagem"] as string,
-                Amostras = string.IsNullOrWhiteSpace(termo)
-                    ? amostras
-                    : amostras.Where(item =>
-                            item.IdOrdem.ToString().Contains(termo, StringComparison.OrdinalIgnoreCase) ||
-                            item.Lote.Contains(termo, StringComparison.OrdinalIgnoreCase))
-                        .ToArray()
+                Amostras = amostras
+                    .Where(item =>
+                        mostrarDispensadas ||
+                        !string.Equals(item.Status, "Dispensada", StringComparison.Ordinal))
+                    .Where(item =>
+                        string.IsNullOrWhiteSpace(termo) ||
+                        item.IdOrdem.ToString().Contains(termo, StringComparison.OrdinalIgnoreCase) ||
+                        item.Lote.Contains(termo, StringComparison.OrdinalIgnoreCase))
+                    .ToArray()
             };
             return View(model);
         }

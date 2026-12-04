@@ -8,6 +8,7 @@ public sealed class AmostraMicrobiaPageViewModel
         Array.Empty<AmostraMicrobiaItemViewModel>();
 
     public string Pesquisa { get; set; } = string.Empty;
+    public bool MostrarDispensadas { get; set; }
     public string? Mensagem { get; set; }
     public int TotalPendentes => Amostras.Count(item =>
         item.Status is "Pendente" or "Separada" or "Enviada");

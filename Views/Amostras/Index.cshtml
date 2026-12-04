@@ -57,12 +57,18 @@
                 <a asp-controller="Amostras" asp-action="Index" class="btn btn-outline-secondary">Limpar</a>
             }
         </div>
+        <div class="form-check mt-2">
+            <input class="form-check-input" type="checkbox" id="mostrarDispensadas"
+                   name="mostrarDispensadas" value="true"
+                   checked="@(Model.MostrarDispensadas ? "checked" : null)" />
+            <label class="form-check-label" for="mostrarDispensadas">Mostrar dispensadas</label>
+        </div>
     </form>
 
     @if (Model.Amostras.Count == 0)
     {
         <div class="alert alert-light border">
-            Não há OPs no histórico sincronizado para exibir. Confira se a sincronização com o Supabase está ativa.
+            Nenhuma OP encontrada com os filtros atuais. Para consultar uma OP dispensada, marque “Mostrar dispensadas”.
         </div>
     }
     else
