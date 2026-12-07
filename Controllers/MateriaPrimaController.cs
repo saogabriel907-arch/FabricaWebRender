@@ -166,7 +166,7 @@ public class MateriaPrimaController : Controller
         }
 
         return View(estoqueExibido
-            .OrderBy(item => item.Nome, StringComparer.CurrentCultureIgnoreCase)
+            .OrderByDescending(item => item.Id)
             .ToList());
     }
 
