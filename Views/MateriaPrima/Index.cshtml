@@ -27,7 +27,7 @@
                     <th>Fabricação</th>
                     <th>Validade</th>
                     <th>Nota fiscal</th>
-                    <th>Atualizado em</th>
+                    <th>Data de entrada</th>
                 </tr>
             </thead>
             <tbody>
@@ -46,9 +46,7 @@
                             <td>@item.DataFabricacao</td>
                             <td>@item.DataValidade</td>
                             <td>@item.NotaFiscal</td>
-                            <td>
-                                @(item.AtualizadoEm?.ToString("dd/MM/yyyy HH:mm") ?? "-")
-                            </td>
+                            <td>@item.DataEntrada</td>
                         </tr>
                     }
                 }

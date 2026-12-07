@@ -59,15 +59,13 @@ public class MateriaPrimaController : Controller
                         continue;
                     }
 
-                    DateTimeOffset? atualizadoEm = GetDateTimeOffset(element, "atualizado_em");
                     materiasPrimas.Add(new MateriaPrimaViewModel
                     {
                         Id = GetInt64(element, "id_insumo"),
                         Nome = GetString(element, "nome"),
                         Categoria = categoria,
                         Quantidade = quantidade,
-                        UnidadeMedida = GetString(element, "unidade_medida", "KG"),
-                        AtualizadoEm = atualizadoEm
+                        UnidadeMedida = GetString(element, "unidade_medida", "KG")
                     });
                 }
 
@@ -105,6 +103,7 @@ public class MateriaPrimaController : Controller
                     var entrada = new HistoricoMateriaPrimaViewModel
                     {
                         Tipo = ObterDetalhe(observacoes, "Tipo"),
+                        DataEntrada = GetString(element, "DataHora", "-"),
                         Fornecedor = GetString(element, "Fornecedor", ObterDetalhe(observacoes, "Fornecedor")),
                         Lote = GetString(element, "Lote", ObterDetalhe(observacoes, "Lote")),
                         DataFabricacao = GetString(element, "DataFabricacao", ObterDetalhe(observacoes, "Fab")),
@@ -155,6 +154,7 @@ public class MateriaPrimaController : Controller
             {
                 string? tipo = NormalizarTipoMateriaPrima(entrada.Tipo, item.Categoria);
                 item.Tipo = tipo ?? (entrada.Tipo == "-" ? item.Tipo : entrada.Tipo);
+                item.DataEntrada = FormatarDataEntrada(entrada.DataEntrada);
                 item.Fornecedor = entrada.Fornecedor;
                 item.Lote = entrada.Lote;
                 item.DataFabricacao = FormatarData(entrada.DataFabricacao);
@@ -229,7 +229,6 @@ public class MateriaPrimaController : Controller
         {
             return value;
         }
-
         return DateTime.TryParse(
             value,
             CultureInfo.GetCultureInfo("pt-BR"),
@@ -237,6 +236,34 @@ public class MateriaPrimaController : Controller
             out DateTime data)
             ? data.ToString("dd/MM/yyyy")
             : value;
+    }
+
+    private static string FormatarDataEntrada(string value)
+    {
+        if (value == "-" || string.IsNullOrWhiteSpace(value))
+        {
+            return "-";
+        }
+
+        if (DateTimeOffset.TryParse(
+            value,
+            CultureInfo.GetCultureInfo("pt-BR"),
+            DateTimeStyles.AllowWhiteSpaces,
+            out DateTimeOffset dataHora))
+        {
+            return dataHora.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("pt-BR"));
+        }
+
+        if (DateTime.TryParse(
+            value,
+            CultureInfo.GetCultureInfo("pt-BR"),
+            DateTimeStyles.AllowWhiteSpaces,
+            out DateTime data))
+        {
+            return data.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("pt-BR"));
+        }
+
+        return value;
     }
 
     private static string GetString(JsonElement element, string property, string fallback = "")
@@ -344,15 +371,16 @@ public sealed class MateriaPrimaViewModel
     public string UnidadeMedida { get; set; } = "KG";
     public string Fornecedor { get; set; } = "-";
     public string Lote { get; set; } = "-";
+    public string DataEntrada { get; set; } = "-";
     public string DataFabricacao { get; set; } = "-";
     public string DataValidade { get; set; } = "-";
     public string NotaFiscal { get; set; } = "-";
-    public DateTimeOffset? AtualizadoEm { get; set; }
 }
 
 public sealed class HistoricoMateriaPrimaViewModel
 {
     public string Tipo { get; set; } = "-";
+    public string DataEntrada { get; set; } = "-";
     public string Fornecedor { get; set; } = "-";
     public string Lote { get; set; } = "-";
     public string DataFabricacao { get; set; } = "-";
