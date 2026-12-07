@@ -11,6 +11,7 @@ namespace fabricawebrender.Models
         public string? Categoria { get; set; }
         public string? UnidadeMedida { get; set; }
         public string? Operario { get; set; }
+        public string? LoteMateriaPrima { get; set; }
         public decimal QuantidadeConsumida { get; set; }
         public DateTime DataMovimentacao { get; set; }
         public string? LoteBobina { get; set; }

@@ -289,7 +289,7 @@ namespace fabricawebrender.Controllers
             while (true)
             {
                 string path =
-                    "rastreabilidade_movimentacoes?select=id_movimentacao,id_ordem,lote_ordem,id_insumo,id_produto,insumo,categoria,unidade_medida,operario,quantidade_consumida,data_movimentacao,lote_bobina" +
+                    "rastreabilidade_movimentacoes?select=id_movimentacao,id_ordem,lote_ordem,id_insumo,id_produto,insumo,categoria,unidade_medida,operario,lote_materia_prima,quantidade_consumida,data_movimentacao,lote_bobina" +
                     $"&id_ordem={Uri.EscapeDataString($"in.({idsOrdens})")}" +
                     "&order=data_movimentacao.desc,id_movimentacao.desc" +
                     $"&limit={RelatedMovementPageSize}&offset={offset}";
