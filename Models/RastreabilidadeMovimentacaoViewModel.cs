@@ -10,6 +10,7 @@ namespace fabricawebrender.Models
         public string? Insumo { get; set; }
         public string? Categoria { get; set; }
         public string? UnidadeMedida { get; set; }
+        public string? Operario { get; set; }
         public decimal QuantidadeConsumida { get; set; }
         public DateTime DataMovimentacao { get; set; }
         public string? LoteBobina { get; set; }

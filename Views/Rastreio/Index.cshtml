@@ -409,6 +409,7 @@
                                             <th>Data / hora</th>
                                             <th>Categoria</th>
                                             <th>Insumo</th>
+                                            <th>Operador</th>
                                             <th>Produto da OP</th>
                                             <th class="text-end">Quantidade</th>
                                             <th>Lote da bobina</th>
@@ -428,6 +429,7 @@
                                                     <span class="fw-semibold">@movimento.Insumo</span>
                                                     <small class="d-block text-secondary">Movimento @movimento.IdMovimentacao</small>
                                                 </td>
+                                                <td>@(string.IsNullOrWhiteSpace(movimento.Operario) ? "Não informado" : movimento.Operario)</td>
                                                 <td>
                                                     @if (movimentoFardo && movimento.IdProduto.HasValue)
                                                     {
