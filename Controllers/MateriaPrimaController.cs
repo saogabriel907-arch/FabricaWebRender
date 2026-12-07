@@ -24,6 +24,8 @@ public class MateriaPrimaController : Controller
     {
         var materiasPrimas = new List<MateriaPrimaViewModel>();
         var historicoPorInsumo = new Dictionary<long, HistoricoMateriaPrimaViewModel>();
+        var historicoPorNome = new Dictionary<string, HistoricoMateriaPrimaViewModel>(
+            StringComparer.CurrentCultureIgnoreCase);
 
         try
         {
@@ -99,13 +101,8 @@ public class MateriaPrimaController : Controller
                     registrosRecebidos++;
                     string observacoes = GetString(element, "OutrosDetalhes");
                     long insumoId = ParseId(ObterDetalhe(observacoes, "InsumoId"));
-
-                    if (insumoId <= 0 || historicoPorInsumo.ContainsKey(insumoId))
-                    {
-                        continue;
-                    }
-
-                    historicoPorInsumo.Add(insumoId, new HistoricoMateriaPrimaViewModel
+                    string nomeInsumo = GetString(element, "Insumo");
+                    var entrada = new HistoricoMateriaPrimaViewModel
                     {
                         Tipo = ObterDetalhe(observacoes, "Tipo"),
                         Fornecedor = GetString(element, "Fornecedor", ObterDetalhe(observacoes, "Fornecedor")),
@@ -113,7 +110,21 @@ public class MateriaPrimaController : Controller
                         DataFabricacao = GetString(element, "DataFabricacao", ObterDetalhe(observacoes, "Fab")),
                         DataValidade = GetString(element, "DataValidade", ObterDetalhe(observacoes, "Val")),
                         NotaFiscal = GetString(element, "NotaFiscal", ObterDetalhe(observacoes, "NF"))
-                    });
+                    };
+
+                    if (insumoId > 0 && !historicoPorInsumo.ContainsKey(insumoId))
+                    {
+                        historicoPorInsumo.Add(insumoId, entrada);
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(nomeInsumo))
+                    {
+                        string chaveNome = NormalizarNomeInsumo(nomeInsumo);
+                        if (!historicoPorNome.ContainsKey(chaveNome))
+                        {
+                            historicoPorNome.Add(chaveNome, entrada);
+                        }
+                    }
                 }
 
                 if (registrosRecebidos == 0)
@@ -134,7 +145,13 @@ public class MateriaPrimaController : Controller
         foreach (var item in materiasPrimas)
         {
             item.Tipo = NormalizarTipoMateriaPrima("-", item.Categoria) ?? "-";
-            if (historicoPorInsumo.TryGetValue(item.Id, out var entrada))
+            HistoricoMateriaPrimaViewModel? entrada = null;
+            if (!historicoPorInsumo.TryGetValue(item.Id, out entrada))
+            {
+                historicoPorNome.TryGetValue(NormalizarNomeInsumo(item.Nome), out entrada);
+            }
+
+            if (entrada is not null)
             {
                 string? tipo = NormalizarTipoMateriaPrima(entrada.Tipo, item.Categoria);
                 item.Tipo = tipo ?? (entrada.Tipo == "-" ? item.Tipo : entrada.Tipo);
@@ -305,6 +322,15 @@ public class MateriaPrimaController : Controller
         }
 
         return builder.ToString().Normalize(NormalizationForm.FormC);
+    }
+
+    private static string NormalizarNomeInsumo(string nome)
+    {
+        string normalizado = RemoverAcentos(nome)
+            .ToUpperInvariant()
+            .Trim();
+        return string.Join(" ",
+            normalizado.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
     }
 }
 
