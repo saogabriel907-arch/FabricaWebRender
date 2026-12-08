@@ -51,11 +51,33 @@
         <div class="input-group">
             <input id="pesquisa" name="pesquisa" value="@Model.Pesquisa" class="form-control"
                    placeholder="Número da OP ou identificação do lote" />
-            <button class="btn btn-primary" type="submit">Buscar</button>
-            @if (!string.IsNullOrWhiteSpace(Model.Pesquisa))
-            {
-                <a asp-controller="Amostras" asp-action="Index" class="btn btn-outline-secondary">Limpar</a>
-            }
+            <button class="btn btn-primary" type="submit">Aplicar filtros</button>
+        </div>
+        <div class="mt-3">
+            <label for="status" class="form-label fw-semibold">Filtrar por situação</label>
+            <select id="status" name="status" class="form-select">
+                <option value="" selected="@(string.IsNullOrEmpty(Model.StatusFiltro) ? "selected" : null)">
+                    Todas as situações
+                </option>
+                <option value="Pendente" selected="@(Model.StatusFiltro == "Pendente" ? "selected" : null)">
+                    Pendente
+                </option>
+                <option value="Separada" selected="@(Model.StatusFiltro == "Separada" ? "selected" : null)">
+                    Separada — pronta para envio
+                </option>
+                <option value="Enviada" selected="@(Model.StatusFiltro == "Enviada" ? "selected" : null)">
+                    Enviada
+                </option>
+                <option value="Laudo recebido" selected="@(Model.StatusFiltro == "Laudo recebido" ? "selected" : null)">
+                    Laudo recebido
+                </option>
+                <option value="Encerrada" selected="@(Model.StatusFiltro == "Encerrada" ? "selected" : null)">
+                    Encerrada
+                </option>
+                <option value="Dispensada" selected="@(Model.StatusFiltro == "Dispensada" ? "selected" : null)">
+                    Dispensada
+                </option>
+            </select>
         </div>
         <div class="form-check mt-2">
             <input class="form-check-input" type="checkbox" id="mostrarDispensadas"
@@ -63,6 +85,14 @@
                    checked="@(Model.MostrarDispensadas ? "checked" : null)" />
             <label class="form-check-label" for="mostrarDispensadas">Mostrar dispensadas</label>
         </div>
+        @if (!string.IsNullOrWhiteSpace(Model.Pesquisa) ||
+             !string.IsNullOrEmpty(Model.StatusFiltro) ||
+             Model.MostrarDispensadas)
+        {
+            <a asp-controller="Amostras" asp-action="Index" class="btn btn-outline-secondary mt-2">
+                Limpar filtros
+            </a>
+        }
     </form>
 
     @if (Model.Amostras.Count == 0)

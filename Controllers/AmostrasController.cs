@@ -96,6 +96,7 @@ public sealed class AmostrasController : Controller
     [HttpGet]
     public async Task<IActionResult> Index(
         string? pesquisa = null,
+        string? status = null,
         bool mostrarDispensadas = false,
         CancellationToken cancellationToken = default)
     {
@@ -104,19 +105,30 @@ public sealed class AmostrasController : Controller
             IReadOnlyList<AmostraMicrobiaItemViewModel> amostras =
                 await _service.ObterAmostrasAsync(cancellationToken);
             string termo = pesquisa?.Trim() ?? string.Empty;
+            string[] statusDisponiveis =
+                { "Pendente", "Separada", "Enviada", "Laudo recebido", "Encerrada", "Dispensada" };
+            string statusFiltro = status is not null &&
+                statusDisponiveis.Contains(status, StringComparer.Ordinal)
+                ? status
+                : string.Empty;
             var model = new AmostraMicrobiaPageViewModel
             {
                 Pesquisa = termo,
+                StatusFiltro = statusFiltro,
                 MostrarDispensadas = mostrarDispensadas,
                 Mensagem = TempData["Mensagem"] as string,
                 Amostras = amostras
                     .Where(item =>
                         mostrarDispensadas ||
+                        statusFiltro == "Dispensada" ||
                         !string.Equals(item.Status, "Dispensada", StringComparison.Ordinal))
                     .Where(item =>
                         string.IsNullOrWhiteSpace(termo) ||
                         item.IdOrdem.ToString().Contains(termo, StringComparison.OrdinalIgnoreCase) ||
                         item.Lote.Contains(termo, StringComparison.OrdinalIgnoreCase))
+                    .Where(item =>
+                        string.IsNullOrEmpty(statusFiltro) ||
+                        string.Equals(item.Status, statusFiltro, StringComparison.Ordinal))
                     .ToArray()
             };
             return View(model);
