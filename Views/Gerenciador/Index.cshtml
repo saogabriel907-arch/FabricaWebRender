@@ -17,7 +17,7 @@
             <a asp-action="Simulador" asp-route-modo="medias" class="btn btn-outline-info">Médias de consumo</a>
             <a asp-action="ExportarEstoque" asp-route-categoria="Bobina" class="btn btn-outline-success">Exportar bobinas</a>
             <a asp-action="ExportarEstoque" asp-route-categoria="Fardo" class="btn btn-outline-success">Exportar fardos</a>
-            <form asp-action="Sair" method="post">
+            <form asp-action="Sair" method="post" data-preserve-scroll="false">
                 <button type="submit" class="btn btn-outline-secondary">Sair</button>
             </form>
         </div>
@@ -40,7 +40,7 @@
     @if (Model.PodeRegistrarBaixa)
     {
         <div class="alert alert-info" role="status">
-            As gravações são aplicadas primeiro no SQL Server. Cada solicitação fica pendente até o SyncCloud confirmar.
+            As solicitações do site entram na fila do SyncCloud. O worker aplica cada uma no SQL Server local e atualiza o estado em solicitações recentes.
         </div>
     }
     else
@@ -50,9 +50,30 @@
         </div>
     }
 
+    <ul class="nav nav-tabs flex-wrap mb-4" id="gerenciador-tabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active" id="operacao-tab" data-bs-toggle="tab" data-bs-target="#operacao-pane"
+                    type="button" role="tab" aria-controls="operacao-pane" aria-selected="true">Operação</button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="estoque-tab" data-bs-toggle="tab" data-bs-target="#estoque-pane"
+                    type="button" role="tab" aria-controls="estoque-pane" aria-selected="false">Estoque</button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="equipe-lab-tab" data-bs-toggle="tab" data-bs-target="#equipe-lab-pane"
+                    type="button" role="tab" aria-controls="equipe-lab-pane" aria-selected="false">Equipe e laboratório</button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="producao-tab" data-bs-toggle="tab" data-bs-target="#producao-pane"
+                    type="button" role="tab" aria-controls="producao-pane" aria-selected="false">Produção</button>
+        </li>
+    </ul>
+
+    <div class="tab-content" id="gerenciador-tab-content">
+        <div class="tab-pane fade show active" id="operacao-pane" role="tabpanel" aria-labelledby="operacao-tab" tabindex="0">
     <div class="row g-4 mb-4">
         <div class="col-12 col-xl-6">
-            <section class="card h-100 shadow-sm">
+            <section id="registrar-entrada" class="card h-100 shadow-sm">
                 <div class="card-header fw-semibold">Registrar entrada</div>
                 <div class="card-body">
                     <p class="small text-muted">Entradas de matéria-prima rastreável devem usar o formulário de recebimento por lote.</p>
@@ -88,7 +109,7 @@
         </div>
 
         <div class="col-12 col-xl-6">
-            <section class="card h-100 shadow-sm">
+            <section id="registrar-baixa" class="card h-100 shadow-sm">
                 <div class="card-header fw-semibold">Registrar baixa de fardo ou bobina</div>
                 <div class="card-body">
                     <form asp-action="RegistrarBaixa" method="post" class="row g-3">
@@ -159,8 +180,11 @@
         </div>
     </div>
 
-    <section class="card shadow-sm mb-4">
-        <div class="card-header fw-semibold">Solicitações recentes de baixa</div>
+    <details class="card shadow-sm mb-4">
+        <summary class="card-header fw-semibold">
+            Solicitações recentes de baixa
+            <span class="text-muted fw-normal">(@Model.SolicitacoesBaixa.Count)</span>
+        </summary>
         <div class="table-responsive">
             <table class="table table-sm table-striped align-middle mb-0">
                 <thead>
@@ -199,7 +223,7 @@
                 </tbody>
             </table>
         </div>
-    </section>
+    </details>
 
     <section class="card shadow-sm mb-4">
         <div class="card-header fw-semibold">Outras solicitações recentes</div>
@@ -225,7 +249,7 @@
         </div>
     </section>
 
-    <section class="card shadow-sm mb-4">
+    <section id="receber-materia-prima" class="card shadow-sm mb-4">
         <div class="card-header fw-semibold">Receber matéria-prima com rastreabilidade de lote</div>
         <div class="card-body">
             <form asp-action="RegistrarEntradaMateriaPrima" method="post" class="row g-3">
@@ -284,7 +308,7 @@
         </div>
     </section>
 
-    <section class="card shadow-sm mb-4">
+    <section id="historico-entradas" class="card shadow-sm mb-4">
         <div class="card-header fw-semibold">Histórico recente de entradas</div>
         <div class="table-responsive">
             <table class="table table-sm table-striped table-hover align-middle mb-0">
@@ -347,7 +371,39 @@
         </div>
     </section>
 
-    <section class="card shadow-sm mb-4">
+    <details class="card shadow-sm mb-4">
+        <summary class="card-header fw-semibold">
+            Baixas recentes
+            <span class="text-muted fw-normal">(@Model.BaixasRecentes.Count)</span>
+        </summary>
+        <div class="table-responsive">
+            <table class="table table-striped table-hover align-middle mb-0">
+                <thead><tr><th>Data</th><th>OP / Lote</th><th>Insumo</th><th>Categoria</th><th>Quantidade</th><th>Operador</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var baixa in Model.BaixasRecentes)
+                    {
+                        <tr>
+                            <td>@(baixa.DataMovimentacao?.ToString("dd/MM/yyyy HH:mm") ?? "-")</td>
+                            <td>@(baixa.IdOrdem.HasValue ? $"{baixa.LoteOrdem} (OP {baixa.IdOrdem})" : "Sem OP")</td>
+                            <td>@baixa.Insumo</td><td>@baixa.Categoria</td>
+                            <td>@baixa.Quantidade.ToString("N2") @baixa.Unidade</td><td>@baixa.Operario</td>
+                            <td>
+                                <form asp-action="EstornarBaixa" method="post" onsubmit="return confirm('Estornar esta baixa e devolver o saldo?');">
+                                    <input type="hidden" name="solicitacaoId" value="@Guid.NewGuid()" />
+                                    <input type="hidden" name="movimentacaoId" value="@baixa.Id" />
+                                    <button class="btn btn-sm btn-outline-danger" type="submit" disabled="@(!Model.PodeEscrever)">Estornar</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </details>
+        </div>
+        <div class="tab-pane fade" id="estoque-pane" role="tabpanel" aria-labelledby="estoque-tab" tabindex="0">
+
+    <section id="cadastrar-insumo" class="card shadow-sm mb-4">
         <div class="card-header fw-semibold">Cadastrar insumo</div>
         <div class="card-body">
             <form asp-action="SalvarInsumo" method="post" class="row g-2 align-items-end">
@@ -380,10 +436,20 @@
         </div>
     </section>
 
-    <section class="card shadow-sm mb-4">
+    <section id="estoque-atual" class="card shadow-sm mb-4">
         <div class="card-header fw-semibold">Estoque atual</div>
+        <div class="card-body py-2">
+            <label class="visually-hidden" for="filtro-estoque-atual">Buscar insumo no estoque</label>
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <input id="filtro-estoque-atual" class="form-control" type="search"
+                       placeholder="Buscar por insumo, categoria ou situação"
+                       data-table-search="estoque-atual-table" data-table-search-count="estoque-atual-count"
+                       style="max-width: 32rem" />
+                <span id="estoque-atual-count" class="small text-muted" aria-live="polite">@Model.Insumos.Count insumo(s)</span>
+            </div>
+        </div>
         <div class="table-responsive">
-            <table class="table table-striped table-hover align-middle mb-0">
+            <table id="estoque-atual-table" class="table table-striped table-hover align-middle mb-0">
                 <thead><tr><th>Insumo</th><th>Categoria</th><th>Saldo</th><th>Mínimo</th><th>Ativo</th><th>Ações</th></tr></thead>
                 <tbody>
                     @foreach (var item in Model.Insumos)
@@ -416,9 +482,20 @@
         </div>
     </section>
 
-    <section class="card shadow-sm mt-4">
+        </div>
+        <div class="tab-pane fade" id="equipe-lab-pane" role="tabpanel" aria-labelledby="equipe-lab-tab" tabindex="0">
+
+    <section id="operadores" class="card shadow-sm mt-4">
         <div class="card-header fw-semibold">Operadores</div>
         <div class="card-body">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <label class="visually-hidden" for="filtro-operadores">Buscar operador</label>
+                <input id="filtro-operadores" class="form-control" type="search"
+                       placeholder="Buscar operador por nome, cargo ou setor"
+                       data-table-search="operadores-table" data-table-search-count="operadores-count"
+                       style="max-width: 32rem" />
+                <span id="operadores-count" class="small text-muted" aria-live="polite">@Model.Operarios.Count operador(es)</span>
+            </div>
             <form asp-action="SalvarOperario" method="post" class="row g-2 align-items-end mb-4">
                 <input type="hidden" name="SolicitacaoId" value="@Guid.NewGuid()" />
                 <input type="hidden" name="Id" value="" />
@@ -444,7 +521,7 @@
             </form>
 
             <div class="table-responsive">
-                <table class="table table-sm align-middle">
+                <table id="operadores-table" class="table table-sm align-middle">
                     <thead><tr><th>Nome</th><th>Cargo</th><th>Setor</th><th>Ativo</th><th></th></tr></thead>
                     <tbody>
                         @foreach (var operario in Model.Operarios)
@@ -477,7 +554,69 @@
         </div>
     </section>
 
-    <section class="card shadow-sm mt-4">
+    <section id="reagentes" class="card shadow-sm mt-4">
+        <div class="card-header fw-semibold">Reagentes de laboratório</div>
+        <div class="card-body">
+            <form asp-action="SalvarReagenteLaboratorio" method="post" class="row g-2 align-items-end mb-4">
+                <input type="hidden" name="SolicitacaoId" value="@Guid.NewGuid()" />
+                <div class="col-md-3"><label class="form-label">Nome</label><input class="form-control" name="Nome" maxlength="150" required /></div>
+                <div class="col-md-2"><label class="form-label">Categoria</label><input class="form-control" name="Categoria" value="Laboratório" maxlength="100" required /></div>
+                <div class="col-md-2"><label class="form-label">Lote</label><input class="form-control" name="Lote" maxlength="100" /></div>
+                <div class="col-md-2"><label class="form-label">Quantidade</label><input class="form-control" name="Quantidade" type="number" min="0" step="0.01" value="0" required /></div>
+                <div class="col-md-1"><label class="form-label">Unidade</label><input class="form-control" name="UnidadeMedida" value="L" maxlength="20" required /></div>
+                <div class="col-md-2"><label class="form-label">Mínimo</label><input class="form-control" name="EstoqueMinimo" type="number" min="0" step="0.01" value="0" required /></div>
+                <div class="col-md-4"><label class="form-label">Fabricação</label><input class="form-control" name="DataFabricacao" type="date" /></div>
+                <div class="col-md-4"><label class="form-label">Validade</label><input class="form-control" name="DataValidade" type="date" /></div>
+                <div class="col-md-4"><label class="form-label">Abertura</label><input class="form-control" name="DataAbertura" type="date" /></div>
+                <div class="col-12"><button class="btn btn-success" type="submit" disabled="@(!Model.PodeEscrever)">Cadastrar reagente</button></div>
+            </form>
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <label class="visually-hidden" for="filtro-reagentes">Buscar reagente</label>
+                <input id="filtro-reagentes" class="form-control" type="search"
+                       placeholder="Buscar reagente por nome, categoria ou lote"
+                       data-table-search="reagentes-table" data-table-search-count="reagentes-count"
+                       style="max-width: 32rem" />
+                <span id="reagentes-count" class="small text-muted" aria-live="polite">@Model.ReagentesLaboratorio.Count reagente(s)</span>
+            </div>
+            <div class="table-responsive">
+                <table id="reagentes-table" class="table table-sm table-striped align-middle">
+                    <thead><tr><th>Nome</th><th>Categoria</th><th>Lote</th><th>Validade</th><th>Quantidade</th><th>Mínimo</th><th>Ativo</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var reagente in Model.ReagentesLaboratorio)
+                        {
+                            <tr>
+                                <td colspan="8">
+                                    <form asp-action="SalvarReagenteLaboratorio" method="post" class="row g-2 align-items-end">
+                                        <input type="hidden" name="SolicitacaoId" value="@Guid.NewGuid()" />
+                                        <input type="hidden" name="Id" value="@reagente.Id" />
+                                        <div class="col-md-2"><label class="form-label">Nome</label><input class="form-control form-control-sm" name="Nome" value="@reagente.Nome" maxlength="150" required /></div>
+                                        <div class="col-md-2"><label class="form-label">Categoria</label><input class="form-control form-control-sm" name="Categoria" value="@reagente.Categoria" maxlength="100" required /></div>
+                                        <div class="col-md-1"><label class="form-label">Lote</label><input class="form-control form-control-sm" name="Lote" value="@reagente.Lote" maxlength="100" /></div>
+                                        <div class="col-md-1"><label class="form-label">Fabricação</label><input class="form-control form-control-sm" name="DataFabricacao" type="date" value="@reagente.DataFabricacao?.ToString("yyyy-MM-dd")" /></div>
+                                        <div class="col-md-1"><label class="form-label">Validade</label><input class="form-control form-control-sm" name="DataValidade" type="date" value="@reagente.DataValidade?.ToString("yyyy-MM-dd")" /></div>
+                                        <div class="col-md-1"><label class="form-label">Abertura</label><input class="form-control form-control-sm" name="DataAbertura" type="date" value="@reagente.DataAbertura?.ToString("yyyy-MM-dd")" /></div>
+                                        <div class="col-md-1"><label class="form-label">Qtd.</label><input class="form-control form-control-sm" name="Quantidade" type="number" min="0" step="0.01" value="@reagente.Quantidade.ToString(System.Globalization.CultureInfo.InvariantCulture)" required /></div>
+                                        <div class="col-md-1"><label class="form-label">Un.</label><input class="form-control form-control-sm" name="UnidadeMedida" value="@reagente.UnidadeMedida" maxlength="20" required /></div>
+                                        <div class="col-md-1"><label class="form-label">Mínimo</label><input class="form-control form-control-sm" name="EstoqueMinimo" type="number" min="0" step="0.01" value="@reagente.EstoqueMinimo.ToString(System.Globalization.CultureInfo.InvariantCulture)" required /></div>
+                                        <div class="col-md-1"><label class="form-label">Ativo</label><input class="form-check-input d-block" name="Ativo" type="checkbox" value="true" checked="@reagente.Ativo" /></div>
+                                        <div class="col-md-2"><button class="btn btn-sm btn-primary" type="submit" disabled="@(!Model.PodeEscrever)">Salvar</button></div>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                        @if (Model.ReagentesLaboratorio.Count == 0)
+                        {
+                            <tr><td colspan="8" class="text-muted text-center">Nenhum reagente sincronizado.</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+        </div>
+        <div class="tab-pane fade" id="producao-pane" role="tabpanel" aria-labelledby="producao-tab" tabindex="0">
+
+    <section id="ordens" class="card shadow-sm mt-4">
         <div class="card-header fw-semibold">Ordens de produção</div>
         <div class="card-body">
             <form asp-action="CriarOrdem" method="post" class="row g-2 align-items-end mb-4">
@@ -491,8 +630,16 @@
                 </div>
             </form>
 
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <label class="visually-hidden" for="filtro-ordens">Buscar ordem de produção</label>
+                <input id="filtro-ordens" class="form-control" type="search"
+                       placeholder="Buscar OP, lote ou situação"
+                       data-table-search="ordens-table" data-table-search-count="ordens-count"
+                       style="max-width: 32rem" />
+                <span id="ordens-count" class="small text-muted" aria-live="polite">@Model.Ordens.Count ordem(ns)</span>
+            </div>
             <div class="table-responsive">
-                <table class="table table-striped table-hover align-middle">
+                <table id="ordens-table" class="table table-striped table-hover align-middle">
                     <thead>
                         <tr><th>OP</th><th>Lote</th><th>Status</th><th>Criação</th><th>Produtos planejados</th><th>Ações</th></tr>
                     </thead>
@@ -583,65 +730,13 @@
         </div>
     </section>
 
-    <section class="card shadow-sm mt-4">
-        <div class="card-header fw-semibold">Reagentes de laboratório</div>
-        <div class="card-body">
-            <form asp-action="SalvarReagenteLaboratorio" method="post" class="row g-2 align-items-end mb-4">
-                <input type="hidden" name="SolicitacaoId" value="@Guid.NewGuid()" />
-                <div class="col-md-3"><label class="form-label">Nome</label><input class="form-control" name="Nome" maxlength="150" required /></div>
-                <div class="col-md-2"><label class="form-label">Categoria</label><input class="form-control" name="Categoria" value="Laboratório" maxlength="100" required /></div>
-                <div class="col-md-2"><label class="form-label">Lote</label><input class="form-control" name="Lote" maxlength="100" /></div>
-                <div class="col-md-2"><label class="form-label">Quantidade</label><input class="form-control" name="Quantidade" type="number" min="0" step="0.01" value="0" required /></div>
-                <div class="col-md-1"><label class="form-label">Unidade</label><input class="form-control" name="UnidadeMedida" value="L" maxlength="20" required /></div>
-                <div class="col-md-2"><label class="form-label">Mínimo</label><input class="form-control" name="EstoqueMinimo" type="number" min="0" step="0.01" value="0" required /></div>
-                <div class="col-md-4"><label class="form-label">Fabricação</label><input class="form-control" name="DataFabricacao" type="date" /></div>
-                <div class="col-md-4"><label class="form-label">Validade</label><input class="form-control" name="DataValidade" type="date" /></div>
-                <div class="col-md-4"><label class="form-label">Abertura</label><input class="form-control" name="DataAbertura" type="date" /></div>
-                <div class="col-12"><button class="btn btn-success" type="submit" disabled="@(!Model.PodeEscrever)">Cadastrar reagente</button></div>
-            </form>
-            <div class="table-responsive">
-                <table class="table table-sm table-striped align-middle">
-                    <thead><tr><th>Nome</th><th>Categoria</th><th>Lote</th><th>Validade</th><th>Quantidade</th><th>Mínimo</th><th>Ativo</th><th></th></tr></thead>
-                    <tbody>
-                        @foreach (var reagente in Model.ReagentesLaboratorio)
-                        {
-                            <tr>
-                                <td colspan="8">
-                                    <form asp-action="SalvarReagenteLaboratorio" method="post" class="row g-2 align-items-end">
-                                        <input type="hidden" name="SolicitacaoId" value="@Guid.NewGuid()" />
-                                        <input type="hidden" name="Id" value="@reagente.Id" />
-                                        <div class="col-md-2"><label class="form-label">Nome</label><input class="form-control form-control-sm" name="Nome" value="@reagente.Nome" maxlength="150" required /></div>
-                                        <div class="col-md-2"><label class="form-label">Categoria</label><input class="form-control form-control-sm" name="Categoria" value="@reagente.Categoria" maxlength="100" required /></div>
-                                        <div class="col-md-1"><label class="form-label">Lote</label><input class="form-control form-control-sm" name="Lote" value="@reagente.Lote" maxlength="100" /></div>
-                                        <div class="col-md-1"><label class="form-label">Fabricação</label><input class="form-control form-control-sm" name="DataFabricacao" type="date" value="@reagente.DataFabricacao?.ToString("yyyy-MM-dd")" /></div>
-                                        <div class="col-md-1"><label class="form-label">Validade</label><input class="form-control form-control-sm" name="DataValidade" type="date" value="@reagente.DataValidade?.ToString("yyyy-MM-dd")" /></div>
-                                        <div class="col-md-1"><label class="form-label">Abertura</label><input class="form-control form-control-sm" name="DataAbertura" type="date" value="@reagente.DataAbertura?.ToString("yyyy-MM-dd")" /></div>
-                                        <div class="col-md-1"><label class="form-label">Qtd.</label><input class="form-control form-control-sm" name="Quantidade" type="number" min="0" step="0.01" value="@reagente.Quantidade.ToString(System.Globalization.CultureInfo.InvariantCulture)" required /></div>
-                                        <div class="col-md-1"><label class="form-label">Un.</label><input class="form-control form-control-sm" name="UnidadeMedida" value="@reagente.UnidadeMedida" maxlength="20" required /></div>
-                                        <div class="col-md-1"><label class="form-label">Mínimo</label><input class="form-control form-control-sm" name="EstoqueMinimo" type="number" min="0" step="0.01" value="@reagente.EstoqueMinimo.ToString(System.Globalization.CultureInfo.InvariantCulture)" required /></div>
-                                        <div class="col-md-1"><label class="form-label">Ativo</label><input class="form-check-input d-block" name="Ativo" type="checkbox" value="true" checked="@reagente.Ativo" /></div>
-                                        <div class="col-md-2"><button class="btn btn-sm btn-primary" type="submit" disabled="@(!Model.PodeEscrever)">Salvar</button></div>
-                                    </form>
-                                </td>
-                            </tr>
-                        }
-                        @if (Model.ReagentesLaboratorio.Count == 0)
-                        {
-                            <tr><td colspan="8" class="text-muted text-center">Nenhum reagente sincronizado.</td></tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </section>
-
-    <section class="card shadow-sm mt-4">
+    <section id="consulta-lote" class="card shadow-sm mt-4">
         <div class="card-header fw-semibold">Consultar consumo por lote da OP</div>
         <div class="card-body">
             <form asp-action="Index" method="get" class="row g-2 align-items-end mb-3">
                 <div class="col-md-6">
-                    <label class="form-label" for="consulta-lote">Lote da OP</label>
-                    <input class="form-control" id="consulta-lote" name="lote" value="@Model.ConsultaLote" maxlength="100" />
+                    <label class="form-label" for="consulta-lote-input">Lote da OP</label>
+                    <input class="form-control" id="consulta-lote-input" name="lote" value="@Model.ConsultaLote" maxlength="100" />
                 </div>
                 <div class="col-md-3">
                     <button class="btn btn-outline-primary w-100" type="submit">Consultar</button>
@@ -679,32 +774,8 @@
         </div>
     </section>
 
-    <section class="card shadow-sm">
-        <div class="card-header fw-semibold">Baixas recentes</div>
-        <div class="table-responsive">
-            <table class="table table-striped table-hover align-middle mb-0">
-                <thead><tr><th>Data</th><th>OP / Lote</th><th>Insumo</th><th>Categoria</th><th>Quantidade</th><th>Operador</th><th></th></tr></thead>
-                <tbody>
-                    @foreach (var baixa in Model.BaixasRecentes)
-                    {
-                        <tr>
-                            <td>@(baixa.DataMovimentacao?.ToString("dd/MM/yyyy HH:mm") ?? "-")</td>
-                            <td>@(baixa.IdOrdem.HasValue ? $"{baixa.LoteOrdem} (OP {baixa.IdOrdem})" : "Sem OP")</td>
-                            <td>@baixa.Insumo</td><td>@baixa.Categoria</td>
-                            <td>@baixa.Quantidade.ToString("N2") @baixa.Unidade</td><td>@baixa.Operario</td>
-                            <td>
-                                <form asp-action="EstornarBaixa" method="post" onsubmit="return confirm('Estornar esta baixa e devolver o saldo?');">
-                                    <input type="hidden" name="solicitacaoId" value="@Guid.NewGuid()" />
-                                    <input type="hidden" name="movimentacaoId" value="@baixa.Id" />
-                                    <button class="btn btn-sm btn-outline-danger" type="submit" disabled="@(!Model.PodeEscrever)">Estornar</button>
-                                </form>
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
         </div>
-    </section>
+    </div>
 </div>
 
 @section Scripts {
@@ -764,5 +835,44 @@
         ordemSelect.addEventListener("change", atualizarProdutos);
         atualizarInsumos();
         atualizarProdutos();
+
+        const activeTabKey = "gerenciador-active-tab";
+        const gerenciadorTabIds = ["operacao-tab", "estoque-tab", "equipe-lab-tab", "producao-tab"];
+        const savedTabId = sessionStorage.getItem(activeTabKey);
+        if (gerenciadorTabIds.includes(savedTabId)) {
+            document.getElementById(savedTabId).click();
+        }
+
+        document.querySelectorAll('#gerenciador-tabs [data-bs-toggle="tab"]').forEach(button => {
+            button.addEventListener("shown.bs.tab", event => {
+                const activeTab = event.target;
+                if (activeTab instanceof HTMLButtonElement && gerenciadorTabIds.includes(activeTab.id)) {
+                    sessionStorage.setItem(activeTabKey, activeTab.id);
+                }
+            });
+        });
+
+        const scrollStateKey = "gerenciador-scroll-position";
+        const savedScrollState = sessionStorage.getItem(scrollStateKey);
+        if (savedScrollState !== null) {
+            sessionStorage.removeItem(scrollStateKey);
+            const separatorIndex = savedScrollState.indexOf("|");
+            if (separatorIndex !== -1) {
+                const savedPath = savedScrollState.slice(0, separatorIndex);
+                const savedPosition = Number(savedScrollState.slice(separatorIndex + 1));
+                if (savedPath === window.location.pathname && Number.isFinite(savedPosition)) {
+                    requestAnimationFrame(() => window.scrollTo(0, savedPosition));
+                }
+            }
+        }
+
+        document.querySelectorAll('form[method="post"]:not([data-preserve-scroll="false"])')
+            .forEach(form => form.addEventListener("submit", () => {
+                sessionStorage.setItem(scrollStateKey, `${window.location.pathname}|${window.scrollY}`);
+                const activeTab = document.querySelector("#gerenciador-tabs .nav-link.active");
+                if (activeTab && gerenciadorTabIds.includes(activeTab.id)) {
+                    sessionStorage.setItem(activeTabKey, activeTab.id);
+                }
+            }));
     </script>
 }

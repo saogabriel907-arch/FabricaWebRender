@@ -20,8 +20,15 @@ public class MateriaPrimaController : Controller
         _httpClientFactory = httpClientFactory;
     }
 
-    public async Task<IActionResult> Index()
+    public async Task<IActionResult> Index(string? pesquisa, string? tipo)
     {
+        string pesquisaSelecionada = pesquisa?.Trim() ?? string.Empty;
+        if (pesquisaSelecionada.Length > 100)
+        {
+            pesquisaSelecionada = pesquisaSelecionada[..100];
+        }
+
+        string tipoSelecionado = tipo?.Trim() ?? string.Empty;
         var materiasPrimas = new List<MateriaPrimaViewModel>();
         var historicoPorInsumo = new Dictionary<long, HistoricoMateriaPrimaViewModel>();
         var historicoPorNome = new Dictionary<string, HistoricoMateriaPrimaViewModel>(
@@ -152,8 +159,8 @@ public class MateriaPrimaController : Controller
 
             if (entrada is not null)
             {
-                string? tipo = NormalizarTipoMateriaPrima(entrada.Tipo, item.Categoria);
-                item.Tipo = tipo ?? (entrada.Tipo == "-" ? item.Tipo : entrada.Tipo);
+                string? tipoNormalizado = NormalizarTipoMateriaPrima(entrada.Tipo, item.Categoria);
+                item.Tipo = tipoNormalizado ?? (entrada.Tipo == "-" ? item.Tipo : entrada.Tipo);
                 item.DataEntrada = FormatarDataEntrada(entrada.DataEntrada);
                 item.Fornecedor = entrada.Fornecedor;
                 item.Lote = entrada.Lote;
@@ -165,10 +172,51 @@ public class MateriaPrimaController : Controller
             estoqueExibido.Add(item);
         }
 
-        return View(estoqueExibido
-            .OrderByDescending(item => item.Id)
-            .ToList());
+        string[] tiposDisponiveis = estoqueExibido
+            .Select(item => item.Tipo)
+            .Where(item => !string.IsNullOrWhiteSpace(item) && item != "-")
+            .Distinct(StringComparer.CurrentCultureIgnoreCase)
+            .OrderBy(item => item, StringComparer.CurrentCultureIgnoreCase)
+            .ToArray();
+        tipoSelecionado = tiposDisponiveis.FirstOrDefault(item =>
+            string.Equals(item, tipoSelecionado, StringComparison.CurrentCultureIgnoreCase)) ?? string.Empty;
+
+        IEnumerable<MateriaPrimaViewModel> registrosFiltrados = estoqueExibido;
+        if (!string.IsNullOrWhiteSpace(tipoSelecionado))
+        {
+            registrosFiltrados = registrosFiltrados.Where(item =>
+                string.Equals(item.Tipo, tipoSelecionado, StringComparison.CurrentCultureIgnoreCase));
+        }
+
+        if (!string.IsNullOrWhiteSpace(pesquisaSelecionada))
+        {
+            registrosFiltrados = registrosFiltrados.Where(item =>
+                CorrespondePesquisa(item, pesquisaSelecionada));
+        }
+
+        return View(new MateriaPrimaPageViewModel
+        {
+            Registros = registrosFiltrados
+                .OrderByDescending(item => item.Id)
+                .ToArray(),
+            TiposDisponiveis = tiposDisponiveis,
+            Pesquisa = pesquisaSelecionada,
+            TipoSelecionado = tipoSelecionado,
+            TotalDisponivel = estoqueExibido.Count
+        });
     }
+
+    private static bool CorrespondePesquisa(MateriaPrimaViewModel item, string pesquisa) =>
+        new[]
+        {
+            item.Id.ToString(CultureInfo.InvariantCulture),
+            item.Nome,
+            item.Tipo,
+            item.Categoria,
+            item.Fornecedor,
+            item.Lote,
+            item.NotaFiscal
+        }.Any(valor => valor.Contains(pesquisa, StringComparison.CurrentCultureIgnoreCase));
 
     private static string? NormalizarCategoriaMateriaPrima(string categoria)
     {
@@ -386,4 +434,13 @@ public sealed class HistoricoMateriaPrimaViewModel
     public string DataFabricacao { get; set; } = "-";
     public string DataValidade { get; set; } = "-";
     public string NotaFiscal { get; set; } = "-";
+}
+
+public sealed class MateriaPrimaPageViewModel
+{
+    public IReadOnlyList<MateriaPrimaViewModel> Registros { get; init; } = Array.Empty<MateriaPrimaViewModel>();
+    public IReadOnlyList<string> TiposDisponiveis { get; init; } = Array.Empty<string>();
+    public string Pesquisa { get; init; } = string.Empty;
+    public string TipoSelecionado { get; init; } = string.Empty;
+    public int TotalDisponivel { get; init; }
 }

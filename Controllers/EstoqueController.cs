@@ -18,8 +18,14 @@ namespace FabricaWebPortal.Controllers
             _httpClientFactory = httpClientFactory;
         }
 
-        public async Task<IActionResult> Index(string? categoria, string? ordenacao)
+        public async Task<IActionResult> Index(string? categoria, string? ordenacao, string? pesquisa)
         {
+            string pesquisaSelecionada = pesquisa?.Trim() ?? "";
+            if (pesquisaSelecionada.Length > 100)
+            {
+                pesquisaSelecionada = pesquisaSelecionada[..100];
+            }
+
             var estoqueList = new List<InsumoEstoqueViewModel>();
 
             using (var client = _httpClientFactory.CreateClient("Supabase"))
@@ -91,6 +97,14 @@ namespace FabricaWebPortal.Controllers
                     x => string.Equals(x.categoria?.Trim(), categoriaFiltro, StringComparison.OrdinalIgnoreCase));
             }
 
+            if (!string.IsNullOrWhiteSpace(pesquisaSelecionada))
+            {
+                registrosBobinaEFardo = registrosBobinaEFardo.Where(x =>
+                    x.nome.Contains(pesquisaSelecionada, StringComparison.OrdinalIgnoreCase) ||
+                    x.marca.Contains(pesquisaSelecionada, StringComparison.OrdinalIgnoreCase) ||
+                    x.lote_fabricante.Contains(pesquisaSelecionada, StringComparison.OrdinalIgnoreCase));
+            }
+
             var registrosOrdenados = ordenacaoSelecionada == "quantidade_asc"
                 ? registrosBobinaEFardo.OrderBy(x => x.quantidade).ThenBy(x => x.nome, StringComparer.CurrentCultureIgnoreCase)
                 : registrosBobinaEFardo.OrderByDescending(x => x.quantidade).ThenBy(x => x.nome, StringComparer.CurrentCultureIgnoreCase);
@@ -99,7 +113,8 @@ namespace FabricaWebPortal.Controllers
             {
                 Registros = registrosOrdenados.ToList(),
                 CategoriaSelecionada = categoriaSelecionada,
-                OrdenacaoSelecionada = ordenacaoSelecionada
+                OrdenacaoSelecionada = ordenacaoSelecionada,
+                PesquisaSelecionada = pesquisaSelecionada
             });
         }
     }

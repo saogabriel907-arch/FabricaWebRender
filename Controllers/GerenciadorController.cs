@@ -255,7 +255,7 @@ public sealed class GerenciadorController : Controller
                 ObterUsuarioId(),
                 ObterUsuarioEmail(),
                 cancellationToken);
-            TempData["Mensagem"] = "Solicitação de entrada enviada; aguarde a confirmação no SQL Server.";
+            TempData["Mensagem"] = "Solicitação de entrada enviada para a fila do SyncCloud. O estado aparece em Outras solicitações recentes após a sincronização.";
         }
         catch (InvalidOperationException ex)
         {

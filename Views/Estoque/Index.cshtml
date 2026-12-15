@@ -5,34 +5,48 @@
 }
 
 <div class="container mt-4">
-    <div class="row mb-4">
-        <div class="col">
-            <h2 class="fw-bold text-dark">📦 Bobinas e Fardos disponíveis</h2>
-            <p class="text-muted">Consulte o estoque de embalagens sincronizado com a fábrica.</p>
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+        <div>
+            <h1 class="h2 fw-bold text-dark">Bobinas e fardos</h1>
+            <p class="text-muted mb-0">Consulte e localize embalagens disponíveis na fábrica.</p>
         </div>
+        <span class="badge rounded-pill text-bg-light border text-secondary fs-6 align-self-start">
+            @Model.Registros.Count item(ns)
+        </span>
     </div>
 
-    <form asp-action="Index" method="get" class="row g-3 align-items-end mb-4">
-        <div class="col-sm-6 col-md-4">
-            <label for="categoria" class="form-label fw-semibold">Tipo de insumo</label>
-            <select id="categoria" name="categoria" class="form-select">
-                <option value="todas" selected="@(Model.CategoriaSelecionada == "todas" ? "selected" : null)">Bobinas e fardos</option>
-                <option value="bobina" selected="@(Model.CategoriaSelecionada == "bobina" ? "selected" : null)">Bobinas</option>
-                <option value="fardo" selected="@(Model.CategoriaSelecionada == "fardo" ? "selected" : null)">Fardos</option>
-            </select>
-        </div>
-        <div class="col-sm-6 col-md-4">
-            <label for="ordenacao" class="form-label fw-semibold">Ordenar quantidade</label>
-            <select id="ordenacao" name="ordenacao" class="form-select">
-                <option value="quantidade_desc" selected="@(Model.OrdenacaoSelecionada == "quantidade_desc" ? "selected" : null)">Maior para menor</option>
-                <option value="quantidade_asc" selected="@(Model.OrdenacaoSelecionada == "quantidade_asc" ? "selected" : null)">Menor para maior</option>
-            </select>
-        </div>
-        <div class="col-sm-12 col-md-auto">
-            <button type="submit" class="btn btn-primary">Aplicar filtros</button>
-        </div>
-        <div class="col-12">
-            <span class="text-muted">@Model.Registros.Count insumo(s) encontrado(s)</span>
+    <form asp-action="Index" method="get" class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+            <div class="mb-3">
+                <h2 class="h5 mb-1">Buscar e filtrar estoque</h2>
+                <p class="text-muted small mb-0">Pesquise por nome, marca ou lote; refine por tipo e quantidade.</p>
+            </div>
+            <div class="row g-3 align-items-end">
+                <div class="col-12 col-lg-5">
+                    <label for="pesquisa" class="form-label fw-semibold">Buscar item</label>
+                    <input id="pesquisa" name="pesquisa" type="search" value="@Model.PesquisaSelecionada"
+                           class="form-control" maxlength="100" placeholder="Nome, marca ou lote" />
+                </div>
+                <div class="col-6 col-lg-3">
+                    <label for="categoria" class="form-label fw-semibold">Tipo</label>
+                    <select id="categoria" name="categoria" class="form-select">
+                        <option value="todas" selected="@(Model.CategoriaSelecionada == "todas" ? "selected" : null)">Bobinas e fardos</option>
+                        <option value="bobina" selected="@(Model.CategoriaSelecionada == "bobina" ? "selected" : null)">Bobinas</option>
+                        <option value="fardo" selected="@(Model.CategoriaSelecionada == "fardo" ? "selected" : null)">Fardos</option>
+                    </select>
+                </div>
+                <div class="col-6 col-lg-2">
+                    <label for="ordenacao" class="form-label fw-semibold">Ordenar quantidade</label>
+                    <select id="ordenacao" name="ordenacao" class="form-select">
+                        <option value="quantidade_desc" selected="@(Model.OrdenacaoSelecionada == "quantidade_desc" ? "selected" : null)">Maior primeiro</option>
+                        <option value="quantidade_asc" selected="@(Model.OrdenacaoSelecionada == "quantidade_asc" ? "selected" : null)">Menor primeiro</option>
+                    </select>
+                </div>
+                <div class="col-12 col-lg-2 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary flex-grow-1">Buscar</button>
+                    <a asp-action="Index" class="btn btn-outline-secondary">Limpar</a>
+                </div>
+            </div>
         </div>
     </form>
 

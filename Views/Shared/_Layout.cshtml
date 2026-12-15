@@ -11,32 +11,34 @@
 </head>
 <body>
     <header>
-        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
-            <div class="container-fluid">
-                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">fabricawebrender</a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
+        <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom shadow-sm mb-3" aria-label="Navegação principal">
+            <div class="container">
+                <a class="navbar-brand fw-semibold" asp-area="" asp-controller="Home" asp-action="Index">Fábrica</a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavigation" aria-controls="mainNavigation"
                         aria-expanded="false" aria-label="Toggle navigation">
                     <span class="navbar-toggler-icon"></span>
                 </button>
-                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
-                    <ul class="navbar-nav flex-grow-1">
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
+                <div class="navbar-collapse collapse" id="mainNavigation">
+                    <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                        <li class="nav-item dropdown">
+                            <a class="nav-link dropdown-toggle" href="#" id="stockMenu" role="button" data-bs-toggle="dropdown" aria-expanded="false">Estoque</a>
+                            <ul class="dropdown-menu" aria-labelledby="stockMenu">
+                                <li><a class="dropdown-item" asp-area="" asp-controller="Estoque" asp-action="Index">Bobinas e fardos</a></li>
+                                <li><a class="dropdown-item" asp-area="" asp-controller="MateriaPrima" asp-action="Index">Matérias-primas</a></li>
+                            </ul>
+                        </li>
+                        <li class="nav-item dropdown">
+                            <a class="nav-link dropdown-toggle" href="#" id="productionMenu" role="button" data-bs-toggle="dropdown" aria-expanded="false">Produção</a>
+                            <ul class="dropdown-menu" aria-labelledby="productionMenu">
+                                <li><a class="dropdown-item" asp-area="" asp-controller="Home" asp-action="Privacy">Simulador</a></li>
+                                <li><a class="dropdown-item" asp-area="" asp-controller="Rastreio" asp-action="Index">Rastreabilidade</a></li>
+                            </ul>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Privacy">Simulador de Produção</a>
+                            <a class="nav-link" asp-area="" asp-controller="Amostras" asp-action="Index">Qualidade · Amostras</a>
                         </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="MateriaPrima" asp-action="Index">Matéria-Prima</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Rastreio" asp-action="Index">Rastreio de Produção</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Amostras" asp-action="Index">Amostras · Microbia L</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Gerenciador" asp-action="Index">Gestão</a>
+                        <li class="nav-item ms-lg-2">
+                            <a class="nav-link btn btn-sm btn-outline-primary px-3" asp-area="" asp-controller="Gerenciador" asp-action="Index">Gestão</a>
                         </li>
                     </ul>
                 </div>
@@ -51,7 +53,7 @@
 
     <footer class="border-top footer text-muted">
         <div class="container">
-            &copy; 2026 - fabricawebrender - <a asp-area="" asp-controller="Home" asp-action="Privacy">Simulador de Produção</a>
+            &copy; 2026 - Fábrica · Estoque e produção
         </div>
     </footer>
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
