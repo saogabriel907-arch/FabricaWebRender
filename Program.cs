@@ -9,6 +9,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllersWithViews();
 builder.Services.AddTransient<SupabaseEstoqueService>();
 builder.Services.AddTransient<AmostrasMicrobiaService>();
+builder.Services.AddTransient<GerenciadorAuthService>();
+builder.Services.AddTransient<GerenciadorEstoqueService>();
 
 builder.Services
     .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -23,13 +25,43 @@ builder.Services
         options.SlidingExpiration = true;
     });
 
-builder.Services.AddAuthorization();
+builder.Services.AddAuthentication()
+    .AddCookie(GerenciadorAuthService.AuthenticationScheme, options =>
+    {
+        options.LoginPath = "/Gerenciador/Login";
+        options.Cookie.Name = "FabricaWeb.Gerenciador";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+        options.Cookie.SameSite = SameSiteMode.Strict;
+        options.ExpireTimeSpan = TimeSpan.FromHours(8);
+        options.SlidingExpiration = true;
+    });
+
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("Gerenciador", policy =>
+    {
+        policy.AddAuthenticationSchemes(GerenciadorAuthService.AuthenticationScheme);
+        policy.RequireAuthenticatedUser();
+        policy.RequireClaim(GerenciadorAuthService.AccessClaim, "true");
+    });
+});
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.AddPolicy("amostras-login", context =>
         RateLimitPartition.GetFixedWindowLimiter(
             "amostras-login",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                AutoReplenishment = true,
+                PermitLimit = 5,
+                QueueLimit = 0,
+                Window = TimeSpan.FromMinutes(15)
+            }));
+    options.AddPolicy("gerenciador-login", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
             _ => new FixedWindowRateLimiterOptions
             {
                 AutoReplenishment = true,
@@ -57,6 +89,13 @@ builder.Services.AddHttpClient("Supabase", client =>
     client.BaseAddress = new Uri(supabaseBaseUri, "rest/v1/");
     client.DefaultRequestHeaders.Add("apikey", supabasePublishableKey);
     client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", supabasePublishableKey);
+    client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+});
+
+builder.Services.AddHttpClient("SupabaseAuth", client =>
+{
+    client.BaseAddress = new Uri(supabaseBaseUri, "auth/v1/");
+    client.DefaultRequestHeaders.Add("apikey", supabasePublishableKey);
     client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 });
 

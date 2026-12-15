@@ -1,0 +1,33 @@
+@model FabricaWebRender.Models.GerenciadorRelatorioProducaoPageViewModel
+
+@{
+    ViewData["Title"] = "Relatório mensal de produção";
+}
+
+<div class="container py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <h1 class="h2 mb-1">Relatório mensal de produção e consumo</h1>
+            <p class="text-muted mb-0">O arquivo ZIP contém resumo por OP, baixas detalhadas e produção planejada em CSV.</p>
+        </div>
+        <a asp-action="Index" class="btn btn-outline-secondary">Voltar à gestão</a>
+    </div>
+
+    <section class="card shadow-sm">
+        <div class="card-body">
+            <form asp-action="ExportarRelatorioProducaoMensal" method="get" class="row g-3 align-items-end">
+                <div class="col-sm-4 col-lg-3">
+                    <label class="form-label" for="mes">Mês</label>
+                    <input class="form-control" id="mes" name="mes" type="number" min="1" max="12" value="@Model.Mes" required />
+                </div>
+                <div class="col-sm-4 col-lg-3">
+                    <label class="form-label" for="ano">Ano</label>
+                    <input class="form-control" id="ano" name="ano" type="number" min="2000" max="2100" value="@Model.Ano" required />
+                </div>
+                <div class="col-sm-4 col-lg-3">
+                    <button class="btn btn-success w-100" type="submit">Baixar relatório ZIP</button>
+                </div>
+            </form>
+        </div>
+    </section>
+</div>

@@ -1,0 +1,78 @@
+@using System.Globalization
+@model FabricaWebRender.Models.GerenciadorConsumoMensalPageViewModel
+
+@{
+    ViewData["Title"] = "Consumo mensal";
+    var cultura = CultureInfo.GetCultureInfo("pt-BR");
+}
+
+<div class="container py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <h1 class="h2 mb-1">Consumo mensal de estoque</h1>
+            <p class="text-muted mb-0">Resumo das baixas registradas no período selecionado.</p>
+        </div>
+        <a asp-action="Index" class="btn btn-outline-secondary">Voltar à gestão</a>
+    </div>
+
+    <section class="card shadow-sm mb-4">
+        <div class="card-body">
+            <form asp-action="RelatorioConsumoMensal" method="get" class="row g-3 align-items-end">
+                <div class="col-sm-3 col-lg-2">
+                    <label class="form-label" for="mes">Mês</label>
+                    <input class="form-control" id="mes" name="mes" type="number" min="1" max="12" value="@Model.Mes" required />
+                </div>
+                <div class="col-sm-3 col-lg-2">
+                    <label class="form-label" for="ano">Ano</label>
+                    <input class="form-control" id="ano" name="ano" type="number" min="2000" max="2100" value="@Model.Ano" required />
+                </div>
+                <div class="col-sm-4 col-lg-3">
+                    <label class="form-label" for="categoria">Categoria</label>
+                    <select class="form-select" id="categoria" name="categoria">
+                        <option value="Todos" selected="@(Model.Categoria == "Todos" ? "selected" : null)">Todos</option>
+                        <option value="Bobinas" selected="@(Model.Categoria == "Bobinas" ? "selected" : null)">Bobinas</option>
+                        <option value="Fardos" selected="@(Model.Categoria == "Fardos" ? "selected" : null)">Fardos</option>
+                        <option value="MateriaPrima" selected="@(Model.Categoria == "MateriaPrima" ? "selected" : null)">Matéria-prima</option>
+                    </select>
+                </div>
+                <div class="col-sm-2">
+                    <button class="btn btn-primary w-100" type="submit">Consultar</button>
+                </div>
+            </form>
+        </div>
+    </section>
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div class="text-muted">@Model.Mes.ToString("D2")/@Model.Ano — @Model.Itens.Count insumo(s)</div>
+        <a asp-action="ExportarConsumoMensal"
+           asp-route-mes="@Model.Mes"
+           asp-route-ano="@Model.Ano"
+           asp-route-categoria="@Model.Categoria"
+           class="btn btn-success">Baixar CSV</a>
+    </div>
+
+    <section class="card shadow-sm">
+        <div class="table-responsive">
+            <table class="table table-striped table-hover align-middle mb-0">
+                <thead>
+                    <tr><th>Insumo</th><th>Categoria</th><th class="text-end">Quantidade consumida</th><th>Unidade</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.Itens)
+                    {
+                        <tr>
+                            <td>@item.Insumo</td>
+                            <td>@item.Categoria</td>
+                            <td class="text-end">@item.Quantidade.ToString("N2", cultura)</td>
+                            <td>@item.Unidade</td>
+                        </tr>
+                    }
+                    @if (Model.Itens.Count == 0)
+                    {
+                        <tr><td colspan="4" class="text-center text-muted py-4">Nenhuma baixa encontrada para esse período e categoria.</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
