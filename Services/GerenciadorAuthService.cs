@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Json;
@@ -19,6 +20,56 @@ public sealed class GerenciadorAuthService
     {
         _httpClientFactory = httpClientFactory;
         _logger = logger;
+    }
+
+    public async Task SolicitarRecuperacaoSenhaAsync(
+        string email,
+        string redirectTo,
+        CancellationToken cancellationToken = default)
+    {
+        using HttpClient client = _httpClientFactory.CreateClient("SupabaseAuth");
+        string requestUri = $"recover?redirect_to={Uri.EscapeDataString(redirectTo)}";
+        using HttpResponseMessage response = await client.PostAsJsonAsync(
+            requestUri,
+            new { email },
+            cancellationToken);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new HttpRequestException(
+                "Supabase Auth rejeitou a solicitação de recuperação de senha.",
+                null,
+                response.StatusCode);
+        }
+    }
+
+    public async Task<bool> AtualizarSenhaAsync(
+        string accessToken,
+        string senha,
+        CancellationToken cancellationToken = default)
+    {
+        using HttpClient client = _httpClientFactory.CreateClient("SupabaseAuth");
+        using var request = new HttpRequestMessage(HttpMethod.Put, "user")
+        {
+            Content = JsonContent.Create(new { password = senha })
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+
+        using HttpResponseMessage response = await client.SendAsync(request, cancellationToken);
+        if (response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized)
+        {
+            return false;
+        }
+
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new HttpRequestException(
+                "Supabase Auth rejeitou a atualização da senha.",
+                null,
+                response.StatusCode);
+        }
+
+        return true;
     }
 
     public async Task<ClaimsPrincipal?> AutenticarAsync(

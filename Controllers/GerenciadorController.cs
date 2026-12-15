@@ -38,6 +38,7 @@ public sealed class GerenciadorController : Controller
     public IActionResult Login(string? returnUrl = null)
     {
         ViewData["ReturnUrl"] = returnUrl;
+        ViewData["Mensagem"] = TempData["Mensagem"] as string;
         return View(new GerenciadorLoginViewModel());
     }
 
@@ -97,6 +98,103 @@ public sealed class GerenciadorController : Controller
                 StatusCodes.Status502BadGateway,
                 "O serviço de autenticação retornou uma resposta inválida.");
         }
+    }
+
+    [AllowAnonymous]
+    [HttpGet]
+    public IActionResult RecuperarSenha()
+    {
+        return View(new GerenciadorRecuperacaoSenhaViewModel());
+    }
+
+    [AllowAnonymous]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [EnableRateLimiting("gerenciador-password-recovery")]
+    public async Task<IActionResult> RecuperarSenha(
+        GerenciadorRecuperacaoSenhaViewModel model,
+        CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+        {
+            return View(model);
+        }
+
+        try
+        {
+            string? publicUrl = _configuration["Gerenciador:PublicUrl"];
+            if (!Uri.TryCreate(publicUrl, UriKind.Absolute, out Uri? publicUri) ||
+                publicUri.Scheme != Uri.UriSchemeHttps)
+            {
+                throw new InvalidOperationException("Gerenciador:PublicUrl must be an absolute HTTPS URL.");
+            }
+
+            string redirectTo = new Uri(publicUri, "/Gerenciador/Login").AbsoluteUri;
+            await _authService.SolicitarRecuperacaoSenhaAsync(
+                model.Email.Trim(),
+                redirectTo,
+                cancellationToken);
+            ViewData["SolicitacaoEnviada"] = true;
+            return View(model);
+        }
+        catch (HttpRequestException ex)
+        {
+            _logger.LogError(ex, "Não foi possível solicitar a redefinição de senha do Gerenciador.");
+            ModelState.AddModelError(string.Empty, "Não foi possível enviar o link agora. Tente novamente mais tarde.");
+            return View(model);
+        }
+        catch (InvalidOperationException ex)
+        {
+            _logger.LogError(ex, "Configuração inválida para recuperação de senha do Gerenciador.");
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, "A recuperação de senha não está configurada.");
+        }
+    }
+
+    [AllowAnonymous]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [EnableRateLimiting("gerenciador-password-update")]
+    public async Task<IActionResult> DefinirSenha(
+        GerenciadorDefinirSenhaViewModel model,
+        CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+        {
+            return ExibirErroRedefinicaoSenha(
+                model.AccessToken,
+                "Confira se o link é válido e se as senhas coincidem (mínimo de 8 caracteres).");
+        }
+
+        try
+        {
+            if (!await _authService.AtualizarSenhaAsync(
+                    model.AccessToken,
+                    model.Senha,
+                    cancellationToken))
+            {
+                return ExibirErroRedefinicaoSenha(
+                    string.Empty,
+                    "Este link expirou ou não é válido. Solicite outro link de recuperação.");
+            }
+
+            TempData["Mensagem"] = "Senha atualizada. Entre com seu e-mail e a nova senha.";
+            return RedirectToAction(nameof(Login));
+        }
+        catch (HttpRequestException ex)
+        {
+            _logger.LogError(ex, "Não foi possível atualizar a senha do Gerenciador.");
+            return ExibirErroRedefinicaoSenha(
+                model.AccessToken,
+                "Não foi possível atualizar a senha agora. Tente novamente.");
+        }
+    }
+
+    private IActionResult ExibirErroRedefinicaoSenha(string accessToken, string mensagem)
+    {
+        ViewData["RedefinicaoSenhaVisivel"] = true;
+        ViewData["TokenRedefinicao"] = accessToken;
+        ViewData["ErroRedefinicaoSenha"] = mensagem;
+        return View(nameof(Login), new GerenciadorLoginViewModel());
     }
 
     [HttpGet]

@@ -6,7 +6,11 @@
 
 <div class="row justify-content-center mt-5">
     <div class="col-12 col-md-7 col-lg-5">
-        <div class="card shadow-sm">
+        @if (ViewData["Mensagem"] is string mensagem)
+        {
+            <div class="alert alert-success" role="status">@mensagem</div>
+        }
+        <div id="login-panel" class="card shadow-sm @((ViewData["RedefinicaoSenhaVisivel"] as bool?) == true ? "d-none" : string.Empty)">
             <div class="card-body p-4">
                 <h1 class="h3 mb-2">Acesso à Gestão</h1>
                 <p class="text-muted">Entre com sua conta individual autorizada.</p>
@@ -24,9 +28,64 @@
                         <input asp-for="Senha" class="form-control" autocomplete="current-password" />
                         <span asp-validation-for="Senha" class="text-danger"></span>
                     </div>
+                    <div class="text-end mb-3">
+                        <a asp-action="RecuperarSenha">Esqueci minha senha</a>
+                    </div>
                     <button type="submit" class="btn btn-primary w-100">Entrar</button>
                 </form>
             </div>
         </div>
+
+        <div id="password-reset-panel" class="card shadow-sm @((ViewData["RedefinicaoSenhaVisivel"] as bool?) == true ? string.Empty : "d-none")">
+            <div class="card-body p-4">
+                <h1 class="h3 mb-2">Definir nova senha</h1>
+                <p class="text-muted">Escolha uma senha para acessar a Gestão.</p>
+                <div id="password-reset-error" class="alert alert-danger @((ViewData["ErroRedefinicaoSenha"] is string) ? string.Empty : "d-none")" role="alert">
+                    @ViewData["ErroRedefinicaoSenha"]
+                </div>
+                <form asp-action="DefinirSenha" method="post">
+                    <input type="hidden" name="AccessToken" id="password-reset-token" value="@ViewData["TokenRedefinicao"]" />
+                    <div class="mb-3">
+                        <label for="new-password" class="form-label">Nova senha</label>
+                        <input id="new-password" name="Senha" type="password" class="form-control" autocomplete="new-password" minlength="8" required />
+                    </div>
+                    <div class="mb-3">
+                        <label for="confirm-password" class="form-label">Confirmar senha</label>
+                        <input id="confirm-password" name="ConfirmacaoSenha" type="password" class="form-control" autocomplete="new-password" minlength="8" required />
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">Salvar nova senha</button>
+                </form>
+            </div>
+        </div>
+
+        <div id="expired-reset-link" class="alert alert-danger mt-3 d-none" role="alert">
+            O link de recuperação expirou ou não é válido.
+            <a asp-action="RecuperarSenha" class="alert-link">Solicite outro link</a>.
+        </div>
     </div>
 </div>
+
+<script>
+    (() => {
+        const hash = window.location.hash;
+        if (!hash) {
+            return;
+        }
+
+        const parameters = new URLSearchParams(hash.slice(1));
+        const accessToken = parameters.get("access_token");
+        const resetPanel = document.getElementById("password-reset-panel");
+        const loginPanel = document.getElementById("login-panel");
+
+        if (parameters.get("type") === "recovery" && accessToken) {
+            document.getElementById("password-reset-token").value = accessToken;
+            resetPanel.classList.remove("d-none");
+            loginPanel.classList.add("d-none");
+        } else if (parameters.has("error") || parameters.has("error_code")) {
+            document.getElementById("expired-reset-link").classList.remove("d-none");
+            loginPanel.classList.add("d-none");
+        }
+
+        window.history.replaceState(null, document.title, window.location.pathname + window.location.search);
+    })();
+</script>

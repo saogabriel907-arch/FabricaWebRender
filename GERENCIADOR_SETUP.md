@@ -21,6 +21,10 @@ O SyncCloud deve ser compilado para .NET 10 estável e executado em um host com 
 9. Para cada tipo de operação, valide dados inválidos, saldo insuficiente, OP fechada quando aplicável, repetição do mesmo identificador e reinício após o commit SQL antes da confirmação no Supabase. Confirme que não há duplicações e que a tela mostra pendências, conclusões ou rejeições corretamente.
 10. Somente durante esse teste, habilite `Gerenciador__WritesEnabled=true` para a conta de teste e defina `FABRICAWEB_SYNC_PROCESS_WEB_OPERACOES=true` no processo SyncCloud de teste. Desabilite ambas as opções ao terminar.
 
+## Recuperação de senha do Gerenciador
+
+O login oferece recuperação de senha por e-mail. Configure `Gerenciador:PublicUrl` com a origem HTTPS pública do site e permita `https://<site>/Gerenciador/Login` em Supabase Auth URL Configuration. A pessoa define a senha no próprio site a partir do link de recuperação; nunca solicite ou armazene a senha fora do fluxo.
+
 ## Uso operacional futuro
 
 Para alternar entre desktop e navegador, o SQL Server e o SyncCloud precisam estar ligados e conectados. Se o computador que processa a fila estiver indisponível, as solicitações do site permanecem pendentes; não considere uma solicitação concluída até a confirmação no painel.
