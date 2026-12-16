@@ -336,6 +336,7 @@ public sealed class GerenciadorSolicitacaoOperacaoViewModel
     public Guid Id { get; init; }
     public string Operacao { get; init; } = string.Empty;
     public string Status { get; init; } = string.Empty;
+    public string ResumoSolicitado { get; init; } = string.Empty;
     public string Resultado { get; init; } = string.Empty;
     public string Erro { get; init; } = string.Empty;
     public DateTimeOffset CriadaEm { get; init; }

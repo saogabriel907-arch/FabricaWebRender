@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -9,6 +10,9 @@ namespace FabricaWebRender.Services;
 public sealed class GerenciadorEstoqueService
 {
     private const int TamanhoPaginaConsultaLote = 500;
+    private static readonly TimeZoneInfo FusoBrasilia =
+        TimeZoneInfo.FindSystemTimeZoneById(
+            OperatingSystem.IsWindows() ? "E. South America Standard Time" : "America/Sao_Paulo");
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -71,8 +75,9 @@ public sealed class GerenciadorEstoqueService
             cancellationToken);
         SolicitacaoOperacaoDto[] solicitacoesOperacoes = await ObterJsonAsync<SolicitacaoOperacaoDto[]>(
             client,
-            $"gerenciador_operacoes_solicitadas?select=id,operacao,status,resultado,erro,criada_em&solicitante_id=eq.{usuarioId:D}&order=criada_em.desc&limit=30",
+            $"gerenciador_operacoes_solicitadas?select=id,operacao,payload,status,resultado,erro,criada_em&solicitante_id=eq.{usuarioId:D}&order=criada_em.desc&limit=30",
             cancellationToken);
+        Dictionary<long, InsumoDto> insumosPorId = insumos.ToDictionary(item => item.IdInsumo);
 
         return new GerenciadorPageViewModel
         {
@@ -238,9 +243,13 @@ public sealed class GerenciadorEstoqueService
                     Id = item.Id,
                     Operacao = item.Operacao ?? string.Empty,
                     Status = item.Status ?? string.Empty,
+                    ResumoSolicitado = CriarResumoSolicitacao(
+                        item.Operacao ?? string.Empty,
+                        item.Payload,
+                        insumosPorId),
                     Resultado = item.Resultado?.GetRawText() ?? string.Empty,
                     Erro = item.Erro ?? string.Empty,
-                    CriadaEm = item.CriadaEm
+                    CriadaEm = TimeZoneInfo.ConvertTime(item.CriadaEm, FusoBrasilia)
                 })
                 .ToArray(),
             SolicitacoesBaixa = solicitacoes
@@ -255,12 +264,112 @@ public sealed class GerenciadorEstoqueService
                     Status = item.Status ?? string.Empty,
                     IdMovimentacao = item.IdMovimentacao,
                     Erro = item.Erro ?? string.Empty,
-                    CriadaEm = item.CriadaEm
+                    CriadaEm = TimeZoneInfo.ConvertTime(item.CriadaEm, FusoBrasilia)
                 })
                 .ToArray(),
             Mensagem = mensagem,
             Erro = erro
         };
+    }
+
+    private static string CriarResumoSolicitacao(
+        string operacao,
+        JsonElement? payload,
+        IReadOnlyDictionary<long, InsumoDto> insumosPorId)
+    {
+        if (!payload.HasValue || payload.Value.ValueKind != JsonValueKind.Object)
+        {
+            return "Dados da solicitação indisponíveis.";
+        }
+
+        JsonElement dados = payload.Value;
+        if (operacao == "registrar_entrada")
+        {
+            long? insumoId = LerInt64Payload(dados, "insumo_id");
+            InsumoDto? insumo = null;
+            if (insumoId.HasValue)
+            {
+                insumosPorId.TryGetValue(insumoId.Value, out insumo);
+            }
+
+            string? nomeInsumoEncontrado = insumo?.Nome;
+            string nomeInsumo = !string.IsNullOrWhiteSpace(nomeInsumoEncontrado)
+                ? nomeInsumoEncontrado
+                : insumoId.HasValue ? $"Insumo ID {insumoId.Value}" : "Insumo não identificado";
+            string unidade = insumo?.UnidadeMedida ?? string.Empty;
+            decimal? quantidade = LerDecimalPayload(dados, "quantidade");
+            string quantidadeTexto = quantidade.HasValue
+                ? quantidade.Value.ToString("N2", CultureInfo.GetCultureInfo("pt-BR"))
+                : string.Empty;
+            string resumoQuantidade = string.IsNullOrWhiteSpace(quantidadeTexto)
+                ? string.Empty
+                : $"Entrada de {quantidadeTexto} {unidade}".TrimEnd();
+            return string.IsNullOrWhiteSpace(resumoQuantidade)
+                ? nomeInsumo
+                : $"{resumoQuantidade} — {nomeInsumo}";
+        }
+
+        string[] propriedadesImportantes =
+        {
+            "tipo", "nome", "categoria", "insumo_id", "ordem_id", "produto_id",
+            "movimentacao_id", "quantidade", "unidade_medida", "lote", "marca",
+            "fornecedor", "status", "cargo", "setor"
+        };
+        var partes = new List<string>();
+        foreach (string propriedade in propriedadesImportantes)
+        {
+            if (!dados.TryGetProperty(propriedade, out JsonElement valor) ||
+                valor.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
+            {
+                continue;
+            }
+
+            string valorTexto = valor.ValueKind == JsonValueKind.String
+                ? valor.GetString() ?? string.Empty
+                : valor.ToString();
+            if (string.IsNullOrWhiteSpace(valorTexto))
+            {
+                continue;
+            }
+
+            string rotulo = propriedade switch
+            {
+                "insumo_id" => "Insumo ID",
+                "ordem_id" => "OP",
+                "produto_id" => "Produto ID",
+                "movimentacao_id" => "Movimento",
+                "unidade_medida" => "Unidade",
+                _ => CultureInfo.GetCultureInfo("pt-BR").TextInfo
+                    .ToTitleCase(propriedade.Replace('_', ' '))
+            };
+            partes.Add($"{rotulo}: {valorTexto}");
+            if (partes.Count == 5)
+            {
+                break;
+            }
+        }
+
+        return partes.Count > 0
+            ? string.Join(" · ", partes)
+            : $"Solicitação: {operacao.Replace('_', ' ')}";
+    }
+
+    private static long? LerInt64Payload(JsonElement payload, string propriedade)
+    {
+        return payload.TryGetProperty(propriedade, out JsonElement valor) &&
+            valor.ValueKind == JsonValueKind.Number &&
+            valor.TryGetInt64(out long resultado)
+                ? resultado
+                : null;
+    }
+
+    private static decimal? LerDecimalPayload(JsonElement payload, string propriedade)
+    {
+        return payload.TryGetProperty(propriedade, out JsonElement valor) &&
+            valor.ValueKind == JsonValueKind.Number &&
+            valor.TryGetDecimal(out decimal resultado)
+                ? resultado
+                : null;
     }
 
     private async Task<MovimentacaoDto[]> ObterMovimentacoesLoteAsync(
@@ -1207,6 +1316,7 @@ public sealed class GerenciadorEstoqueService
     {
         public Guid Id { get; init; }
         public string? Operacao { get; init; }
+        public JsonElement? Payload { get; init; }
         public string? Status { get; init; }
         public JsonElement? Resultado { get; init; }
         public string? Erro { get; init; }

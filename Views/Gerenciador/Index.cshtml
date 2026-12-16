@@ -188,13 +188,13 @@
         <div class="table-responsive">
             <table class="table table-sm table-striped align-middle mb-0">
                 <thead>
-                    <tr><th>Solicitada em</th><th>OP</th><th>Tipo</th><th>Insumo</th><th>Operador</th><th>Quantidade</th><th>Estado</th></tr>
+                    <tr><th>Solicitada em (Brasília)</th><th>OP</th><th>Tipo</th><th>Insumo</th><th>Operador</th><th>Quantidade</th><th>Estado</th></tr>
                 </thead>
                 <tbody>
                     @foreach (var solicitacao in Model.SolicitacoesBaixa)
                     {
                         <tr>
-                            <td>@solicitacao.CriadaEm.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                            <td>@solicitacao.CriadaEm.ToString("dd/MM/yyyy HH:mm")</td>
                             <td>OP @solicitacao.OrdemId</td>
                             <td>@solicitacao.Tipo</td>
                             <td>@Model.Insumos.FirstOrDefault(item => item.Id == solicitacao.InsumoId)?.Nome</td>
@@ -229,15 +229,28 @@
         <div class="card-header fw-semibold">Outras solicitações recentes</div>
         <div class="table-responsive">
             <table class="table table-sm table-striped align-middle mb-0">
-                <thead><tr><th>Solicitada em</th><th>Operação</th><th>Estado</th><th>Detalhes</th></tr></thead>
+                <thead><tr><th>Solicitada em (Brasília)</th><th>Operação</th><th>Estado</th><th>Detalhes da solicitação</th></tr></thead>
                 <tbody>
                     @foreach (var solicitacao in Model.SolicitacoesOperacoes)
                     {
                         <tr>
-                            <td>@solicitacao.CriadaEm.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                            <td>@solicitacao.CriadaEm.ToString("dd/MM/yyyy HH:mm")</td>
                             <td>@solicitacao.Operacao</td>
                             <td>@solicitacao.Status</td>
-                            <td>@(string.IsNullOrWhiteSpace(solicitacao.Erro) ? solicitacao.Resultado : solicitacao.Erro)</td>
+                            <td>
+                                <div>@solicitacao.ResumoSolicitado</div>
+                                @if (!string.IsNullOrWhiteSpace(solicitacao.Erro))
+                                {
+                                    <small class="text-danger">@solicitacao.Erro</small>
+                                }
+                                else if (!string.IsNullOrWhiteSpace(solicitacao.Resultado))
+                                {
+                                    <details class="small mt-1">
+                                        <summary>Retorno técnico</summary>
+                                        <code>@solicitacao.Resultado</code>
+                                    </details>
+                                }
+                            </td>
                         </tr>
                     }
                     @if (Model.SolicitacoesOperacoes.Count == 0)
