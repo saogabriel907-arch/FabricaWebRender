@@ -1085,10 +1085,7 @@ public sealed class GerenciadorEstoqueService
 
     private bool PodeEscrever(string usuarioEmail)
     {
-        string? emailAutorizado = _configuration["Gerenciador:WritesAllowedEmail"];
-        return _configuration.GetValue<bool>("Gerenciador:WritesEnabled") &&
-            !string.IsNullOrWhiteSpace(emailAutorizado) &&
-            string.Equals(usuarioEmail, emailAutorizado.Trim(), StringComparison.OrdinalIgnoreCase);
+        return GerenciadorWriteAuthorization.IsAllowed(_configuration, usuarioEmail);
     }
 
     private bool PodeRegistrarBaixa(string usuarioEmail) => PodeEscrever(usuarioEmail);

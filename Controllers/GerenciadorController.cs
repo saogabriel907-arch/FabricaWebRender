@@ -1094,13 +1094,7 @@ public sealed class GerenciadorController : Controller
 
     private bool VerificarPodeEscrever()
     {
-        string? emailAutorizado = _configuration["Gerenciador:WritesAllowedEmail"];
-        if (_configuration.GetValue<bool>("Gerenciador:WritesEnabled") &&
-            !string.IsNullOrWhiteSpace(emailAutorizado) &&
-            string.Equals(
-                ObterUsuarioEmail(),
-                emailAutorizado.Trim(),
-                StringComparison.OrdinalIgnoreCase))
+        if (GerenciadorWriteAuthorization.IsAllowed(_configuration, ObterUsuarioEmail()))
         {
             return true;
         }
