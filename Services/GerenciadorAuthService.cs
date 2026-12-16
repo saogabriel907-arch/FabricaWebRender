@@ -36,8 +36,11 @@ public sealed class GerenciadorAuthService
 
         if (!response.IsSuccessStatusCode)
         {
+            _logger.LogWarning(
+                "Supabase Auth recusou a recuperação de senha com HTTP {StatusCode}.",
+                (int)response.StatusCode);
             throw new HttpRequestException(
-                "Supabase Auth rejeitou a solicitação de recuperação de senha.",
+                $"Supabase Auth rejeitou a solicitação de recuperação de senha (HTTP {(int)response.StatusCode}).",
                 null,
                 response.StatusCode);
         }

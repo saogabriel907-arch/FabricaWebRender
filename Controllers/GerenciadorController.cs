@@ -137,6 +137,14 @@ public sealed class GerenciadorController : Controller
             ViewData["SolicitacaoEnviada"] = true;
             return View(model);
         }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.TooManyRequests)
+        {
+            _logger.LogWarning(ex, "O Supabase limitou o envio do link de recuperação.");
+            ModelState.AddModelError(
+                string.Empty,
+                "O limite de envio de e-mails foi atingido. Aguarde antes de solicitar outro link.");
+            return View(model);
+        }
         catch (HttpRequestException ex)
         {
             _logger.LogError(ex, "Não foi possível solicitar a redefinição de senha do Gerenciador.");
