@@ -39,7 +39,7 @@
         <div id="password-reset-panel" class="card shadow-sm @((ViewData["RedefinicaoSenhaVisivel"] as bool?) == true ? string.Empty : "d-none")">
             <div class="card-body p-4">
                 <h1 class="h3 mb-2">Definir nova senha</h1>
-                <p class="text-muted">Escolha uma senha para acessar a Gestão.</p>
+                <p class="text-muted">Defina sua senha para acessar a Gestão.</p>
                 <div id="password-reset-error" class="alert alert-danger @((ViewData["ErroRedefinicaoSenha"] is string) ? string.Empty : "d-none")" role="alert">
                     @ViewData["ErroRedefinicaoSenha"]
                 </div>
@@ -59,7 +59,7 @@
         </div>
 
         <div id="expired-reset-link" class="alert alert-danger mt-3 d-none" role="alert">
-            O link de recuperação expirou ou não é válido.
+            Este link expirou ou não é válido.
             <a asp-action="RecuperarSenha" class="alert-link">Solicite outro link</a>.
         </div>
     </div>
@@ -74,10 +74,11 @@
 
         const parameters = new URLSearchParams(hash.slice(1));
         const accessToken = parameters.get("access_token");
+        const linkType = parameters.get("type");
         const resetPanel = document.getElementById("password-reset-panel");
         const loginPanel = document.getElementById("login-panel");
 
-        if (parameters.get("type") === "recovery" && accessToken) {
+        if ((linkType === "recovery" || linkType === "invite") && accessToken) {
             document.getElementById("password-reset-token").value = accessToken;
             resetPanel.classList.remove("d-none");
             loginPanel.classList.add("d-none");
