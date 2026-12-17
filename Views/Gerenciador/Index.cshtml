@@ -514,7 +514,8 @@
                             <td>
                                 <details>
                                     <summary class="text-primary" role="button">Editar</summary>
-                                    <form asp-action="SalvarInsumo" method="post" class="row g-2 mt-1">
+                                    <form asp-action="SalvarInsumo" method="post" class="row g-2 mt-1"
+                                          data-preserve-table-search="filtro-estoque-atual">
                                         <input type="hidden" name="SolicitacaoId" value="@Guid.NewGuid()" />
                                         <input type="hidden" name="Id" value="@item.Id" />
                                         <div class="col-12"><label class="form-label">Nome</label><input class="form-control form-control-sm" name="Nome" value="@item.Nome" maxlength="100" required /></div>
@@ -887,6 +888,25 @@
         ordemSelect.addEventListener("change", atualizarProdutos);
         atualizarInsumos();
         atualizarProdutos();
+
+        const estoqueSearchStorageKey = "gerenciador-estoque-atual-busca";
+        const buscaEstoqueAtual = document.getElementById("filtro-estoque-atual");
+        const buscaEstoqueSalva = sessionStorage.getItem(estoqueSearchStorageKey);
+        if (buscaEstoqueAtual instanceof HTMLInputElement && buscaEstoqueSalva !== null) {
+            buscaEstoqueAtual.value = buscaEstoqueSalva;
+            sessionStorage.removeItem(estoqueSearchStorageKey);
+            buscaEstoqueAtual.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+
+        document.querySelectorAll("form[data-preserve-table-search]").forEach(form => {
+            form.addEventListener("submit", () => {
+                const campoId = form.getAttribute("data-preserve-table-search");
+                const campo = campoId ? document.getElementById(campoId) : null;
+                if (campo instanceof HTMLInputElement) {
+                    sessionStorage.setItem(estoqueSearchStorageKey, campo.value);
+                }
+            });
+        });
 
         const estoqueAtualTable = document.getElementById("estoque-atual-table");
         const ordenarEstoqueButton = document.getElementById("ordenar-estoque-atual");
