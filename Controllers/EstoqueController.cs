@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using ClosedXML.Excel;
 using System.Globalization;
 using System.Text.Json;
 using FabricaWebRender.Models;
@@ -25,19 +26,32 @@ namespace FabricaWebPortal.Controllers
             string? status,
             string? dataInicial,
             string? dataFinal,
-            string? imprimir)
+            string? imprimir,
+            string? exportar)
         {
+            string? categoriaExportacao = exportar?.Trim().ToLowerInvariant();
+            if (!string.IsNullOrEmpty(categoriaExportacao) &&
+                categoriaExportacao is not ("bobina" or "fardo"))
+            {
+                return BadRequest("Selecione Bobina ou Fardo para exportar.");
+            }
+
             string pesquisaSelecionada = pesquisa?.Trim() ?? "";
             if (pesquisaSelecionada.Length > 100)
             {
                 pesquisaSelecionada = pesquisaSelecionada[..100];
             }
 
-            string categoriaSolicitada = imprimir?.Trim().ToLowerInvariant() switch
+            string categoriaSolicitada = categoriaExportacao switch
             {
                 "bobina" => "bobina",
                 "fardo" => "fardo",
-                _ => categoria?.Trim().ToLowerInvariant() ?? string.Empty
+                _ => imprimir?.Trim().ToLowerInvariant() switch
+                {
+                    "bobina" => "bobina",
+                    "fardo" => "fardo",
+                    _ => categoria?.Trim().ToLowerInvariant() ?? string.Empty
+                }
             };
             string categoriaSelecionada = categoriaSolicitada switch
             {
@@ -165,10 +179,21 @@ namespace FabricaWebPortal.Controllers
             var registrosOrdenados = ordenacaoSelecionada == "quantidade_asc"
                 ? registrosBobinaEFardo.OrderBy(x => x.quantidade).ThenBy(x => x.nome, StringComparer.CurrentCultureIgnoreCase)
                 : registrosBobinaEFardo.OrderByDescending(x => x.quantidade).ThenBy(x => x.nome, StringComparer.CurrentCultureIgnoreCase);
+            List<InsumoEstoqueViewModel> registros = registrosOrdenados.ToList();
+
+            if (categoriaExportacao is "bobina" or "fardo")
+            {
+                byte[] arquivo = CriarPlanilhaEstoque(registros);
+                string nomeCategoria = categoriaExportacao == "bobina" ? "Bobinas" : "Fardos";
+                return File(
+                    arquivo,
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    $"Relatorio_Estoque_{nomeCategoria}_{DateTime.Today:yyyyMMdd}.xlsx");
+            }
 
             return View(new EstoquePageViewModel
             {
-                Registros = registrosOrdenados.ToList(),
+                Registros = registros,
                 CategoriaSelecionada = categoriaSelecionada,
                 OrdenacaoSelecionada = ordenacaoSelecionada,
                 PesquisaSelecionada = pesquisaSelecionada,
@@ -177,6 +202,44 @@ namespace FabricaWebPortal.Controllers
                 DataFinal = dataFinal ?? string.Empty,
                 Imprimir = modoImpressao
             });
+        }
+
+        private static byte[] CriarPlanilhaEstoque(IReadOnlyList<InsumoEstoqueViewModel> registros)
+        {
+            using var workbook = new XLWorkbook();
+            var planilha = workbook.Worksheets.Add("Estoque");
+            string[] cabecalhos = { "Insumo", "Tipo", "Marca", "Lote", "Quantidade", "Unidade", "Última atualização" };
+
+            for (int coluna = 0; coluna < cabecalhos.Length; coluna++)
+            {
+                planilha.Cell(1, coluna + 1).Value = cabecalhos[coluna];
+            }
+
+            for (int indice = 0; indice < registros.Count; indice++)
+            {
+                InsumoEstoqueViewModel item = registros[indice];
+                int linha = indice + 2;
+                planilha.Cell(linha, 1).Value = item.nome;
+                planilha.Cell(linha, 2).Value = item.categoria;
+                planilha.Cell(linha, 3).Value = item.marca;
+                planilha.Cell(linha, 4).Value = item.lote_fabricante;
+                planilha.Cell(linha, 5).Value = item.quantidade;
+                planilha.Cell(linha, 6).Value = item.unidade_medida;
+                if (item.atualizado_em.HasValue)
+                {
+                    planilha.Cell(linha, 7).Value = item.atualizado_em.Value.DateTime;
+                }
+            }
+
+            planilha.Range(1, 1, 1, cabecalhos.Length).Style.Font.Bold = true;
+            planilha.SheetView.FreezeRows(1);
+            planilha.Column(5).Style.NumberFormat.Format = "#,##0.00";
+            planilha.Column(7).Style.DateFormat.Format = "dd/mm/yyyy hh:mm";
+            planilha.Columns().AdjustToContents();
+
+            using var stream = new MemoryStream();
+            workbook.SaveAs(stream);
+            return stream.ToArray();
         }
     }
 }

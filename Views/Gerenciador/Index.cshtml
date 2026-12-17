@@ -13,7 +13,7 @@
             if (categoria.Contains("produto", StringComparison.OrdinalIgnoreCase)) return 3;
             return 4;
         })
-        .ThenByDescending(item => item.Quantidade > 0)
+        .ThenByDescending(item => item.Quantidade)
         .ThenBy(item => item.Nome, StringComparer.CurrentCultureIgnoreCase);
 }
 
@@ -481,6 +481,10 @@
                         <option value="materia-prima">Matéria-prima</option>
                         <option value="produto-acabado">Produto acabado</option>
                     </select>
+                    <button id="ordenar-estoque-atual" class="btn btn-outline-secondary" type="button"
+                            data-direction="desc" title="Alternar a ordem dos saldos">
+                        Saldo: maior → menor
+                    </button>
                 </div>
                 <span id="estoque-atual-count" class="small text-muted" aria-live="polite">@Model.Insumos.Count insumo(s)</span>
             </div>
@@ -491,7 +495,9 @@
                 <tbody>
                     @foreach (var item in insumosOrdenados)
                     {
-                        <tr class="@(item.Quantidade <= item.EstoqueMinimo ? "table-warning" : "")" data-category="@item.Categoria">
+                        <tr class="@(item.Quantidade <= item.EstoqueMinimo ? "table-warning" : "")"
+                            data-category="@item.Categoria"
+                            data-quantity="@item.Quantidade.ToString(System.Globalization.CultureInfo.InvariantCulture)">
                             <td>@item.Nome</td><td>@item.Categoria</td>
                             <td>@item.Quantidade.ToString("N2") @item.Unidade</td>
                             <td>@item.EstoqueMinimo.ToString("N2") @item.Unidade</td>
@@ -872,6 +878,54 @@
         ordemSelect.addEventListener("change", atualizarProdutos);
         atualizarInsumos();
         atualizarProdutos();
+
+        const estoqueAtualTable = document.getElementById("estoque-atual-table");
+        const ordenarEstoqueButton = document.getElementById("ordenar-estoque-atual");
+        const ordenarEstoque = () => {
+            const corpoTabela = estoqueAtualTable?.querySelector("tbody");
+            if (!corpoTabela || !ordenarEstoqueButton) return;
+
+            const direcao = ordenarEstoqueButton.dataset.direction === "desc" ? -1 : 1;
+            const linhas = Array.from(corpoTabela.querySelectorAll("tr"));
+            const prioridadeCategoria = categoria => {
+                const normalizada = String(categoria || "")
+                    .normalize("NFD")
+                    .replace(/[\u0300-\u036f]/g, "")
+                    .toLocaleLowerCase("pt-BR");
+                if (normalizada.includes("bobina")) return 0;
+                if (normalizada.includes("fardo")) return 1;
+                if (normalizada.startsWith("mat") && normalizada.includes("prima")) return 2;
+                if (normalizada.includes("produto")) return 3;
+                return 4;
+            };
+
+            linhas.sort((a, b) => {
+                const diferencaCategoria =
+                    prioridadeCategoria(a.dataset.category) - prioridadeCategoria(b.dataset.category);
+                if (diferencaCategoria !== 0) return diferencaCategoria;
+
+                const quantidadeA = Number(a.dataset.quantity);
+                const quantidadeB = Number(b.dataset.quantity);
+                const diferencaQuantidade = (quantidadeA - quantidadeB) * direcao;
+                if (diferencaQuantidade !== 0) return diferencaQuantidade;
+
+                return (a.cells[0]?.textContent || "").localeCompare(
+                    b.cells[0]?.textContent || "",
+                    "pt-BR",
+                    { sensitivity: "base" });
+            });
+
+            linhas.forEach(linha => corpoTabela.appendChild(linha));
+        };
+        ordenarEstoqueButton?.addEventListener("click", () => {
+            ordenarEstoqueButton.dataset.direction =
+                ordenarEstoqueButton.dataset.direction === "desc" ? "asc" : "desc";
+            ordenarEstoqueButton.textContent =
+                ordenarEstoqueButton.dataset.direction === "desc"
+                    ? "Saldo: maior → menor"
+                    : "Saldo: menor → maior";
+            ordenarEstoque();
+        });
 
         const activeTabKey = "gerenciador-active-tab";
         const gerenciadorTabIds = ["operacao-tab", "estoque-tab", "equipe-lab-tab", "producao-tab"];
