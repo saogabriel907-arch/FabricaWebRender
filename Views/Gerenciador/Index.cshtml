@@ -2,6 +2,19 @@
 
 @{
     ViewData["Title"] = "Gestão";
+    var insumosOrdenados = Model.Insumos
+        .OrderBy(item =>
+        {
+            string categoria = item.Categoria.Trim();
+            if (categoria.Contains("bobina", StringComparison.OrdinalIgnoreCase)) return 0;
+            if (categoria.Contains("fardo", StringComparison.OrdinalIgnoreCase)) return 1;
+            if (categoria.StartsWith("Mat", StringComparison.OrdinalIgnoreCase) &&
+                categoria.Contains("prima", StringComparison.OrdinalIgnoreCase)) return 2;
+            if (categoria.Contains("produto", StringComparison.OrdinalIgnoreCase)) return 3;
+            return 4;
+        })
+        .ThenByDescending(item => item.Quantidade > 0)
+        .ThenBy(item => item.Nome, StringComparer.CurrentCultureIgnoreCase);
 }
 
 <div class="container py-4">
@@ -454,10 +467,21 @@
         <div class="card-body py-2">
             <label class="visually-hidden" for="filtro-estoque-atual">Buscar insumo no estoque</label>
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-                <input id="filtro-estoque-atual" class="form-control" type="search"
-                       placeholder="Buscar por insumo, categoria ou situação"
-                       data-table-search="estoque-atual-table" data-table-search-count="estoque-atual-count"
-                       style="max-width: 32rem" />
+                <div class="d-flex flex-wrap gap-2">
+                    <input id="filtro-estoque-atual" class="form-control" type="search"
+                           placeholder="Buscar por insumo, categoria ou situação"
+                           data-table-search="estoque-atual-table" data-table-search-count="estoque-atual-count"
+                           data-table-category-filter="filtro-categoria-estoque-atual"
+                           style="max-width: 32rem" />
+                    <label class="visually-hidden" for="filtro-categoria-estoque-atual">Filtrar por categoria</label>
+                    <select id="filtro-categoria-estoque-atual" class="form-select" style="max-width: 16rem">
+                        <option value="todos">Todos os insumos</option>
+                        <option value="bobina">Bobina</option>
+                        <option value="fardo">Fardo</option>
+                        <option value="materia-prima">Matéria-prima</option>
+                        <option value="produto-acabado">Produto acabado</option>
+                    </select>
+                </div>
                 <span id="estoque-atual-count" class="small text-muted" aria-live="polite">@Model.Insumos.Count insumo(s)</span>
             </div>
         </div>
@@ -465,9 +489,9 @@
             <table id="estoque-atual-table" class="table table-striped table-hover align-middle mb-0">
                 <thead><tr><th>Insumo</th><th>Categoria</th><th>Saldo</th><th>Mínimo</th><th>Ativo</th><th>Ações</th></tr></thead>
                 <tbody>
-                    @foreach (var item in Model.Insumos)
+                    @foreach (var item in insumosOrdenados)
                     {
-                        <tr class="@(item.Quantidade <= item.EstoqueMinimo ? "table-warning" : "")">
+                        <tr class="@(item.Quantidade <= item.EstoqueMinimo ? "table-warning" : "")" data-category="@item.Categoria">
                             <td>@item.Nome</td><td>@item.Categoria</td>
                             <td>@item.Quantidade.ToString("N2") @item.Unidade</td>
                             <td>@item.EstoqueMinimo.ToString("N2") @item.Unidade</td>

@@ -19,9 +19,18 @@ document.querySelectorAll("[data-table-search]").forEach((campo) => {
         console.error(`Campo de busca aponta para um contador inexistente: ${contadorId}`);
     }
 
+    const filtroCategoriaId = campo.getAttribute("data-table-category-filter");
+    const filtroCategoria = filtroCategoriaId ? document.getElementById(filtroCategoriaId) : null;
+    if (filtroCategoriaId && !(filtroCategoria instanceof HTMLSelectElement)) {
+        console.error(`Campo de busca aponta para um filtro de categoria inexistente: ${filtroCategoriaId}`);
+    }
+
     const linhas = Array.from(tabela.querySelectorAll("tbody tr"));
     const atualizarResultados = () => {
         const termo = normalizarTextoDeBusca(campo.value.trim());
+        const categoriaSelecionada = filtroCategoria instanceof HTMLSelectElement
+            ? filtroCategoria.value
+            : "todos";
         let visiveis = 0;
 
         linhas.forEach((linha) => {
@@ -36,7 +45,14 @@ document.querySelectorAll("[data-table-search]").forEach((campo) => {
             const conteudo = normalizarTextoDeBusca(
                 `${linha.textContent || ""} ${valoresDeFormulario.join(" ")}`
             );
-            const corresponde = conteudo.includes(termo);
+            const categoria = normalizarTextoDeBusca(linha.dataset.category || "");
+            const correspondeCategoria = categoriaSelecionada === "todos" ||
+                (categoriaSelecionada === "bobina" && categoria.includes("bobina")) ||
+                (categoriaSelecionada === "fardo" && categoria.includes("fardo")) ||
+                (categoriaSelecionada === "materia-prima" &&
+                    categoria.includes("materia") && categoria.includes("prima")) ||
+                (categoriaSelecionada === "produto-acabado" && categoria.includes("produto"));
+            const corresponde = correspondeCategoria && conteudo.includes(termo);
             linha.hidden = !corresponde;
             if (corresponde) {
                 visiveis++;
@@ -51,5 +67,6 @@ document.querySelectorAll("[data-table-search]").forEach((campo) => {
     };
 
     campo.addEventListener("input", atualizarResultados);
+    filtroCategoria?.addEventListener("change", atualizarResultados);
     atualizarResultados();
 });
