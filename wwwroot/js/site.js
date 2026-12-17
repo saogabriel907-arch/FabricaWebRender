@@ -25,11 +25,20 @@ document.querySelectorAll("[data-table-search]").forEach((campo) => {
         console.error(`Campo de busca aponta para um filtro de categoria inexistente: ${filtroCategoriaId}`);
     }
 
+    const filtroAtivoId = campo.getAttribute("data-table-active-filter");
+    const filtroAtivo = filtroAtivoId ? document.getElementById(filtroAtivoId) : null;
+    if (filtroAtivoId && !(filtroAtivo instanceof HTMLSelectElement)) {
+        console.error(`Campo de busca aponta para um filtro de situação inexistente: ${filtroAtivoId}`);
+    }
+
     const linhas = Array.from(tabela.querySelectorAll("tbody tr"));
     const atualizarResultados = () => {
         const termo = normalizarTextoDeBusca(campo.value.trim());
         const categoriaSelecionada = filtroCategoria instanceof HTMLSelectElement
             ? filtroCategoria.value
+            : "todos";
+        const statusSelecionado = filtroAtivo instanceof HTMLSelectElement
+            ? filtroAtivo.value
             : "todos";
         let visiveis = 0;
 
@@ -52,7 +61,11 @@ document.querySelectorAll("[data-table-search]").forEach((campo) => {
                 (categoriaSelecionada === "materia-prima" &&
                     categoria.includes("materia") && categoria.includes("prima")) ||
                 (categoriaSelecionada === "produto-acabado" && categoria.includes("produto"));
-            const corresponde = correspondeCategoria && conteudo.includes(termo);
+            const ativo = linha.dataset.active === "true";
+            const correspondeStatus = statusSelecionado === "todos" ||
+                (statusSelecionado === "ativos" && ativo) ||
+                (statusSelecionado === "inativos" && !ativo);
+            const corresponde = correspondeCategoria && correspondeStatus && conteudo.includes(termo);
             linha.hidden = !corresponde;
             if (corresponde) {
                 visiveis++;
@@ -68,5 +81,6 @@ document.querySelectorAll("[data-table-search]").forEach((campo) => {
 
     campo.addEventListener("input", atualizarResultados);
     filtroCategoria?.addEventListener("change", atualizarResultados);
+    filtroAtivo?.addEventListener("change", atualizarResultados);
     atualizarResultados();
 });

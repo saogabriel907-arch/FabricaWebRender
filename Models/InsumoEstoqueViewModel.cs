@@ -10,5 +10,6 @@ namespace FabricaWebRender.Models
         public string marca { get; set; } = "";
         public string lote_fabricante { get; set; } = "";
         public DateTimeOffset? atualizado_em { get; set; }
+        public bool ativo { get; set; } = true;
     }
 }

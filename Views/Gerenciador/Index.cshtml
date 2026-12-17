@@ -472,6 +472,7 @@
                            placeholder="Buscar por insumo, categoria ou situação"
                            data-table-search="estoque-atual-table" data-table-search-count="estoque-atual-count"
                            data-table-category-filter="filtro-categoria-estoque-atual"
+                           data-table-active-filter="filtro-status-estoque-atual"
                            style="max-width: 32rem" />
                     <label class="visually-hidden" for="filtro-categoria-estoque-atual">Filtrar por categoria</label>
                     <select id="filtro-categoria-estoque-atual" class="form-select" style="max-width: 16rem">
@@ -480,6 +481,12 @@
                         <option value="fardo">Fardo</option>
                         <option value="materia-prima">Matéria-prima</option>
                         <option value="produto-acabado">Produto acabado</option>
+                    </select>
+                    <label class="visually-hidden" for="filtro-status-estoque-atual">Filtrar por situação do insumo</label>
+                    <select id="filtro-status-estoque-atual" class="form-select" style="max-width: 14rem">
+                        <option value="ativos">Somente ativos</option>
+                        <option value="inativos">Somente inativos</option>
+                        <option value="todos">Ativos e inativos</option>
                     </select>
                     <button id="ordenar-estoque-atual" class="btn btn-outline-secondary" type="button"
                             data-direction="desc" title="Alternar a ordem dos saldos">
@@ -497,7 +504,9 @@
                     {
                         <tr class="@(item.Quantidade <= item.EstoqueMinimo ? "table-warning" : "")"
                             data-category="@item.Categoria"
-                            data-quantity="@item.Quantidade.ToString(System.Globalization.CultureInfo.InvariantCulture)">
+                            data-quantity="@item.Quantidade.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                            data-active="@(item.Ativo ? "true" : "false")"
+                            hidden="@(!item.Ativo)">
                             <td>@item.Nome</td><td>@item.Categoria</td>
                             <td>@item.Quantidade.ToString("N2") @item.Unidade</td>
                             <td>@item.EstoqueMinimo.ToString("N2") @item.Unidade</td>

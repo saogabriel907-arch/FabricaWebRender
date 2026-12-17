@@ -1006,6 +1006,11 @@ public sealed class GerenciadorEstoqueService
             usuarioId,
             usuarioEmail,
             cancellationToken);
+
+        if (insumo.Id is long insumoId && insumoId > 0)
+        {
+            await AtualizarAtivoInsumoAsync(insumoId, insumo.Ativo, cancellationToken);
+        }
     }
 
     public async Task RegistrarEntradaMateriaPrimaAsync(
@@ -1115,6 +1120,20 @@ public sealed class GerenciadorEstoqueService
             p_usuario_id = usuarioId,
             p_usuario_email = usuarioEmail
         });
+        using HttpResponseMessage response = await client.SendAsync(request, cancellationToken);
+        await GarantirSucessoAsync(response, cancellationToken);
+    }
+
+    private async Task AtualizarAtivoInsumoAsync(
+        long insumoId,
+        bool ativo,
+        CancellationToken cancellationToken)
+    {
+        using HttpClient client = CriarClienteAdmin();
+        using var request = new HttpRequestMessage(
+            HttpMethod.Patch,
+            $"tabela_estoque?id_insumo=eq.{insumoId}");
+        request.Content = JsonContent.Create(new { ativo });
         using HttpResponseMessage response = await client.SendAsync(request, cancellationToken);
         await GarantirSucessoAsync(response, cancellationToken);
     }

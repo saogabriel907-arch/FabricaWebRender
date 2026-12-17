@@ -95,7 +95,7 @@ namespace FabricaWebPortal.Controllers
             using (var client = _httpClientFactory.CreateClient("Supabase"))
             {
                 var response = await client.GetAsync(
-                    "tabela_estoque?select=id_insumo,nome,categoria,quantidade,unidade_medida,marca,lote_fabricante,atualizado_em");
+                    "tabela_estoque?select=id_insumo,nome,categoria,quantidade,unidade_medida,marca,lote_fabricante,atualizado_em,ativo");
                 if (!response.IsSuccessStatusCode)
                 {
                     return StatusCode(
@@ -134,15 +134,19 @@ namespace FabricaWebPortal.Controllers
                             unidade_medida = element.TryGetProperty("unidade_medida", out var um) ? um.GetString() ?? "KG" : "KG",
                             marca = element.TryGetProperty("marca", out var marca) ? marca.GetString() ?? "" : "",
                             lote_fabricante = element.TryGetProperty("lote_fabricante", out var lf) ? lf.GetString() ?? "" : "",
-                            atualizado_em = atualizadoEm
+                            atualizado_em = atualizadoEm,
+                            ativo = !element.TryGetProperty("ativo", out var ativoElement) ||
+                                ativoElement.ValueKind == JsonValueKind.Null ||
+                                ativoElement.GetBoolean()
                         });
                     }
                 }
             }
 
             var registrosBobinaEFardo = estoqueList
-                .Where(x => string.Equals(x.categoria?.Trim(), "Bobina", StringComparison.OrdinalIgnoreCase)
-                         || string.Equals(x.categoria?.Trim(), "Fardo", StringComparison.OrdinalIgnoreCase));
+                .Where(x => x.ativo &&
+                         (string.Equals(x.categoria?.Trim(), "Bobina", StringComparison.OrdinalIgnoreCase)
+                         || string.Equals(x.categoria?.Trim(), "Fardo", StringComparison.OrdinalIgnoreCase)));
 
             if (categoriaSelecionada != "todas")
             {
