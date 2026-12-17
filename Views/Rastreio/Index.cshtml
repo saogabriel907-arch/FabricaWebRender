@@ -83,12 +83,19 @@
         </div>
         <div class="card-body">
             <div class="row g-3 align-items-end">
-                <div class="col-12 col-lg-5">
+                <div class="col-12 col-lg-3">
                     <label for="pesquisa" class="form-label fw-semibold">
                         @(Model.MostrarSemOrdem ? "Buscar insumo ou movimento" : "Buscar OP, lote, produto ou insumo")
                     </label>
                     <input id="pesquisa" name="pesquisa" value="@Model.Pesquisa" class="form-control"
                            placeholder="@(Model.MostrarSemOrdem ? "Nome do insumo ou número do movimento" : "Também pesquisa o lote da bobina e o número do movimento")" maxlength="100" />
+                </div>
+                <div class="col-12 col-sm-6 col-lg-2">
+                    <label for="tipoRegistro" class="form-label fw-semibold">Tipo de registro</label>
+                    <select id="tipoRegistro" name="tipoRegistro" class="form-select">
+                        <option value="ordens" selected="@(Model.TipoRegistro == "ordens" ? "selected" : null)">Ordens de produção</option>
+                        <option value="movimentos" selected="@(Model.TipoRegistro == "movimentos" ? "selected" : null)">Movimentos sem OP</option>
+                    </select>
                 </div>
                 <div class="col-6 col-lg-2">
                     <label for="dataInicial" class="form-label fw-semibold">@(Model.MostrarSemOrdem ? "Data de" : "Criada de")</label>
@@ -100,8 +107,8 @@
                 </div>
                 @if (!Model.MostrarSemOrdem)
                 {
-                    <div class="col-12 col-lg-2">
-                        <label for="status" class="form-label fw-semibold">Situação da OP</label>
+                    <div class="col-12 col-lg-1">
+                        <label for="status" class="form-label fw-semibold">Situação</label>
                         <select id="status" name="status" class="form-select">
                             <option value="" selected="@(string.IsNullOrEmpty(Model.Status) ? "selected" : null)">Todas</option>
                             <option value="aberta" selected="@(Model.Status == "aberta" ? "selected" : null)">Em aberto</option>
@@ -109,7 +116,7 @@
                         </select>
                     </div>
                 }
-                <div class="col-12 col-lg-@(Model.MostrarSemOrdem ? "3" : "1") d-flex gap-2">
+                <div class="col-12 col-lg-2 d-flex gap-2">
                     <button type="submit" class="btn btn-primary flex-grow-1">Filtrar</button>
                     @if (Model.MostrarSemOrdem)
                     {

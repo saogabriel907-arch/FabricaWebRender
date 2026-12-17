@@ -9,6 +9,11 @@ public sealed class AmostraMicrobiaPageViewModel
 
     public string Pesquisa { get; set; } = string.Empty;
     public string StatusFiltro { get; set; } = string.Empty;
+    public string TipoFiltro { get; set; } = string.Empty;
+    public IReadOnlyList<string> TiposDisponiveis { get; set; } = Array.Empty<string>();
+    public string DataInicial { get; set; } = string.Empty;
+    public string DataFinal { get; set; } = string.Empty;
+    public string? ErroFiltro { get; set; }
     public bool MostrarDispensadas { get; set; }
     public string? Mensagem { get; set; }
     public int TotalPendentes => Amostras.Count(item =>

@@ -125,6 +125,49 @@
         Valores te&oacute;ricos, sem descontar perdas de produ&ccedil;&atilde;o.
     </div>
 
+    @if (!string.IsNullOrWhiteSpace(Model.ErroFiltro))
+    {
+        <div class="alert alert-warning" role="alert">@Model.ErroFiltro</div>
+    }
+
+    <form asp-action="Privacy" method="get" class="card border-0 shadow-sm mb-4 no-print">
+        <div class="card-body">
+            <div class="row g-3 align-items-end">
+                <div class="col-12 col-md-4">
+                    <label for="tipo" class="form-label fw-semibold">Tipo / gramatura</label>
+                    <select id="tipo" name="tipo" class="form-select">
+                        <option value="">Todos os tipos</option>
+                        @foreach (string tipo in Model.TiposDisponiveis)
+                        {
+                            <option value="@tipo" selected="@(Model.TipoSelecionado == tipo ? "selected" : null)">@tipo</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-12 col-md-2">
+                    <label for="status" class="form-label fw-semibold">Situação</label>
+                    <select id="status" name="status" class="form-select">
+                        <option value="todos" selected="@(Model.StatusSelecionado == "todos" ? "selected" : null)">Todas</option>
+                        <option value="com-estoque" selected="@(Model.StatusSelecionado == "com-estoque" ? "selected" : null)">Com estoque</option>
+                        <option value="sem-estoque" selected="@(Model.StatusSelecionado == "sem-estoque" ? "selected" : null)">Sem estoque</option>
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label for="dataInicial" class="form-label fw-semibold">Atualizado de</label>
+                    <input id="dataInicial" name="dataInicial" type="date" value="@Model.DataInicial" class="form-control" />
+                </div>
+                <div class="col-6 col-md-2">
+                    <label for="dataFinal" class="form-label fw-semibold">Atualizado até</label>
+                    <input id="dataFinal" name="dataFinal" type="date" value="@Model.DataFinal" class="form-control" />
+                </div>
+                <div class="col-12 col-md-2 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary flex-grow-1">Filtrar</button>
+                    <a asp-action="Privacy" class="btn btn-outline-secondary">Limpar</a>
+                </div>
+            </div>
+            <div class="small text-muted mt-2">@Model.Bobinas.Count bobina(s) correspondem aos filtros.</div>
+        </div>
+    </form>
+
     <div class="card border-0 shadow-sm">
         <div class="card-header bg-dark text-white">
             <h2 class="h5 mb-0">Rendimento estimado por bobina</h2>
@@ -135,6 +178,7 @@
                     <tr>
                         <th>Tipo de bobina</th>
                         <th>Gramatura / regra</th>
+                        <th>Atualizado em</th>
                         <th class="text-end">Consumo por fardo</th>
                         <th class="text-end">Estoque atual</th>
                         <th class="text-end">Fardos estimados</th>
@@ -150,6 +194,7 @@
                             <tr>
                                 <td class="fw-semibold">@bobina.Nome</td>
                                 <td>@bobina.GramaturaIdentificada</td>
+                                <td>@(bobina.AtualizadoEm?.ToString("dd/MM/yyyy HH:mm") ?? "-")</td>
                                 <td class="text-end">@bobina.ConsumoBobinaKgPorFardo.ToString("N4", cultura) kg</td>
                                 <td class="text-end">@bobina.EstoqueAtualKg.ToString("N2", cultura) kg</td>
                                 <td class="text-end fw-bold">@bobina.FardosEstimados.ToString("N2", cultura)</td>
@@ -161,7 +206,7 @@
                     else
                     {
                         <tr>
-                            <td colspan="7" class="text-center text-muted py-4">Nenhuma bobina foi encontrada no estoque sincronizado.</td>
+                            <td colspan="8" class="text-center text-muted py-4">Nenhuma bobina foi encontrada para os filtros selecionados.</td>
                         </tr>
                     }
                 </tbody>

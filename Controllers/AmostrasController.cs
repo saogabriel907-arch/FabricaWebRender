@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using fabricawebrender.Models;
+using FabricaWebRender.Helpers;
 using FabricaWebRender.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -97,6 +98,9 @@ public sealed class AmostrasController : Controller
     public async Task<IActionResult> Index(
         string? pesquisa = null,
         string? status = null,
+        string? tipo = null,
+        string? dataInicial = null,
+        string? dataFinal = null,
         bool mostrarDispensadas = false,
         CancellationToken cancellationToken = default)
     {
@@ -111,13 +115,34 @@ public sealed class AmostrasController : Controller
                 statusDisponiveis.Contains(status, StringComparer.Ordinal)
                 ? status
                 : string.Empty;
+            bool periodoValido = DateRangeFilter.TryParse(
+                dataInicial,
+                dataFinal,
+                out DateOnly? dataInicio,
+                out DateOnly? dataFim,
+                out string? erroFiltro);
+            string[] tiposDisponiveis = amostras
+                .Select(item => item.Produto.Trim())
+                .Where(produto => !string.IsNullOrWhiteSpace(produto))
+                .Distinct(StringComparer.CurrentCultureIgnoreCase)
+                .OrderBy(produto => produto, StringComparer.CurrentCultureIgnoreCase)
+                .ToArray();
+            string tipoFiltro = tiposDisponiveis.FirstOrDefault(
+                produto => string.Equals(produto, tipo?.Trim(), StringComparison.CurrentCultureIgnoreCase))
+                ?? string.Empty;
             var model = new AmostraMicrobiaPageViewModel
             {
                 Pesquisa = termo,
                 StatusFiltro = statusFiltro,
+                TipoFiltro = tipoFiltro,
+                TiposDisponiveis = tiposDisponiveis,
+                DataInicial = dataInicial ?? string.Empty,
+                DataFinal = dataFinal ?? string.Empty,
+                ErroFiltro = erroFiltro,
                 MostrarDispensadas = mostrarDispensadas,
                 Mensagem = TempData["Mensagem"] as string,
-                Amostras = amostras
+                Amostras = periodoValido
+                    ? amostras
                     .Where(item =>
                         mostrarDispensadas ||
                         statusFiltro == "Dispensada" ||
@@ -129,7 +154,18 @@ public sealed class AmostrasController : Controller
                     .Where(item =>
                         string.IsNullOrEmpty(statusFiltro) ||
                         string.Equals(item.Status, statusFiltro, StringComparison.Ordinal))
+                    .Where(item =>
+                        string.IsNullOrEmpty(tipoFiltro) ||
+                        string.Equals(item.Produto, tipoFiltro, StringComparison.CurrentCultureIgnoreCase))
+                    .Where(item =>
+                        DateRangeFilter.Contains(
+                            item.DataCriacao.HasValue
+                                ? DateOnly.FromDateTime(item.DataCriacao.Value)
+                                : null,
+                            dataInicio,
+                            dataFim))
                     .ToArray()
+                    : Array.Empty<AmostraMicrobiaItemViewModel>()
             };
             return View(model);
         }

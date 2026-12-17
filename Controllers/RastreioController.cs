@@ -43,11 +43,25 @@ namespace fabricawebrender.Controllers
             string? dataInicial = null,
             string? dataFinal = null,
             string? status = null,
+            string? tipoRegistro = null,
             bool mostrarSemOrdem = false)
         {
+            if (tipoRegistro == "ordens")
+            {
+                mostrarSemOrdem = false;
+            }
+            else if (tipoRegistro == "movimentos")
+            {
+                mostrarSemOrdem = true;
+            }
+
             page = Math.Max(page, 1);
             pesquisa = LimitarTexto(pesquisa, 100);
             status = status is "aberta" or "finalizada" ? status : string.Empty;
+            if (mostrarSemOrdem)
+            {
+                status = string.Empty;
+            }
 
             DateOnly? inicio = ParseDate(dataInicial);
             DateOnly? fim = ParseDate(dataFinal);
@@ -59,6 +73,7 @@ namespace fabricawebrender.Controllers
                 DataInicial = dataInicial ?? string.Empty,
                 DataFinal = dataFinal ?? string.Empty,
                 Status = status ?? string.Empty,
+                TipoRegistro = mostrarSemOrdem ? "movimentos" : "ordens",
                 MostrarSemOrdem = mostrarSemOrdem,
                 ErroFiltro = erroFiltro
             };

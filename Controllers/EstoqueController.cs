@@ -18,12 +18,62 @@ namespace FabricaWebPortal.Controllers
             _httpClientFactory = httpClientFactory;
         }
 
-        public async Task<IActionResult> Index(string? categoria, string? ordenacao, string? pesquisa)
+        public async Task<IActionResult> Index(
+            string? categoria,
+            string? ordenacao,
+            string? pesquisa,
+            string? status,
+            string? dataInicial,
+            string? dataFinal,
+            string? imprimir)
         {
             string pesquisaSelecionada = pesquisa?.Trim() ?? "";
             if (pesquisaSelecionada.Length > 100)
             {
                 pesquisaSelecionada = pesquisaSelecionada[..100];
+            }
+
+            string categoriaSolicitada = imprimir?.Trim().ToLowerInvariant() switch
+            {
+                "bobina" => "bobina",
+                "fardo" => "fardo",
+                _ => categoria?.Trim().ToLowerInvariant() ?? string.Empty
+            };
+            string categoriaSelecionada = categoriaSolicitada switch
+            {
+                "bobina" => "bobina",
+                "fardo" => "fardo",
+                _ => "todas"
+            };
+            bool modoImpressao = imprimir?.Trim().ToLowerInvariant() is "bobina" or "fardo";
+            string ordenacaoSelecionada = ordenacao?.Trim().ToLowerInvariant() == "quantidade_asc"
+                ? "quantidade_asc"
+                : "quantidade_desc";
+            string statusSelecionado = status?.Trim().ToLowerInvariant() switch
+            {
+                "sem-estoque" => "sem-estoque",
+                "baixo" => "baixo",
+                "normal" => "normal",
+                _ => "todos"
+            };
+
+            if (!FabricaWebRender.Helpers.DateRangeFilter.TryParse(
+                dataInicial,
+                dataFinal,
+                out DateOnly? dataInicio,
+                out DateOnly? dataFim,
+                out string? erroFiltro))
+            {
+                return View(new EstoquePageViewModel
+                {
+                    CategoriaSelecionada = categoriaSelecionada,
+                    OrdenacaoSelecionada = ordenacaoSelecionada,
+                    PesquisaSelecionada = pesquisaSelecionada,
+                    StatusSelecionado = statusSelecionado,
+                    DataInicial = dataInicial ?? string.Empty,
+                    DataFinal = dataFinal ?? string.Empty,
+                    ErroFiltro = erroFiltro
+                });
             }
 
             var estoqueList = new List<InsumoEstoqueViewModel>();
@@ -80,16 +130,6 @@ namespace FabricaWebPortal.Controllers
                 .Where(x => string.Equals(x.categoria?.Trim(), "Bobina", StringComparison.OrdinalIgnoreCase)
                          || string.Equals(x.categoria?.Trim(), "Fardo", StringComparison.OrdinalIgnoreCase));
 
-            string categoriaSelecionada = categoria?.Trim().ToLowerInvariant() switch
-            {
-                "bobina" => "bobina",
-                "fardo" => "fardo",
-                _ => "todas"
-            };
-            string ordenacaoSelecionada = ordenacao?.Trim().ToLowerInvariant() == "quantidade_asc"
-                ? "quantidade_asc"
-                : "quantidade_desc";
-
             if (categoriaSelecionada != "todas")
             {
                 string categoriaFiltro = categoriaSelecionada;
@@ -105,6 +145,23 @@ namespace FabricaWebPortal.Controllers
                     x.lote_fabricante.Contains(pesquisaSelecionada, StringComparison.OrdinalIgnoreCase));
             }
 
+            registrosBobinaEFardo = registrosBobinaEFardo.Where(item =>
+            {
+                bool statusCorresponde = statusSelecionado switch
+                {
+                    "sem-estoque" => item.quantidade <= 0,
+                    "baixo" => item.quantidade > 0 && item.quantidade <= 10,
+                    "normal" => item.quantidade > 10,
+                    _ => true
+                };
+                DateOnly? dataAtualizacao = item.atualizado_em.HasValue
+                    ? DateOnly.FromDateTime(item.atualizado_em.Value.DateTime)
+                    : null;
+
+                return statusCorresponde &&
+                    FabricaWebRender.Helpers.DateRangeFilter.Contains(dataAtualizacao, dataInicio, dataFim);
+            });
+
             var registrosOrdenados = ordenacaoSelecionada == "quantidade_asc"
                 ? registrosBobinaEFardo.OrderBy(x => x.quantidade).ThenBy(x => x.nome, StringComparer.CurrentCultureIgnoreCase)
                 : registrosBobinaEFardo.OrderByDescending(x => x.quantidade).ThenBy(x => x.nome, StringComparer.CurrentCultureIgnoreCase);
@@ -114,7 +171,11 @@ namespace FabricaWebPortal.Controllers
                 Registros = registrosOrdenados.ToList(),
                 CategoriaSelecionada = categoriaSelecionada,
                 OrdenacaoSelecionada = ordenacaoSelecionada,
-                PesquisaSelecionada = pesquisaSelecionada
+                PesquisaSelecionada = pesquisaSelecionada,
+                StatusSelecionado = statusSelecionado,
+                DataInicial = dataInicial ?? string.Empty,
+                DataFinal = dataFinal ?? string.Empty,
+                Imprimir = modoImpressao
             });
         }
     }

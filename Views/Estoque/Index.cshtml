@@ -7,27 +7,38 @@
 <div class="container mt-4">
     <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
         <div>
-            <h1 class="h2 fw-bold text-dark">Bobinas e fardos</h1>
-            <p class="text-muted mb-0">Consulte e localize embalagens disponíveis na fábrica.</p>
+            <h1 class="h2 fw-bold text-dark">
+                @(Model.Imprimir
+                    ? (Model.CategoriaSelecionada == "bobina" ? "Bobinas disponíveis" : "Fardos disponíveis")
+                    : "Bobinas e fardos")
+            </h1>
+            <p class="text-muted mb-0">
+                @(Model.Imprimir ? "Relatório de estoque" : "Consulte e localize embalagens disponíveis na fábrica.")
+            </p>
         </div>
         <span class="badge rounded-pill text-bg-light border text-secondary fs-6 align-self-start">
             @Model.Registros.Count item(ns)
         </span>
     </div>
 
+    @if (!string.IsNullOrWhiteSpace(Model.ErroFiltro))
+    {
+        <div class="alert alert-warning" role="alert">@Model.ErroFiltro</div>
+    }
+
     <form asp-action="Index" method="get" class="card border-0 shadow-sm mb-4">
         <div class="card-body">
             <div class="mb-3">
                 <h2 class="h5 mb-1">Buscar e filtrar estoque</h2>
-                <p class="text-muted small mb-0">Pesquise por nome, marca ou lote; refine por tipo e quantidade.</p>
+                <p class="text-muted small mb-0">Pesquise por nome, marca ou lote; refine por tipo, situação e período.</p>
             </div>
             <div class="row g-3 align-items-end">
-                <div class="col-12 col-lg-5">
+                <div class="col-12 col-lg-4">
                     <label for="pesquisa" class="form-label fw-semibold">Buscar item</label>
                     <input id="pesquisa" name="pesquisa" type="search" value="@Model.PesquisaSelecionada"
                            class="form-control" maxlength="100" placeholder="Nome, marca ou lote" />
                 </div>
-                <div class="col-6 col-lg-3">
+                <div class="col-12 col-sm-6 col-lg-2">
                     <label for="categoria" class="form-label fw-semibold">Tipo</label>
                     <select id="categoria" name="categoria" class="form-select">
                         <option value="todas" selected="@(Model.CategoriaSelecionada == "todas" ? "selected" : null)">Bobinas e fardos</option>
@@ -35,20 +46,90 @@
                         <option value="fardo" selected="@(Model.CategoriaSelecionada == "fardo" ? "selected" : null)">Fardos</option>
                     </select>
                 </div>
+                <div class="col-12 col-sm-6 col-lg-2">
+                    <label for="status" class="form-label fw-semibold">Situação do estoque</label>
+                    <select id="status" name="status" class="form-select">
+                        <option value="todos" selected="@(Model.StatusSelecionado == "todos" ? "selected" : null)">Todas</option>
+                        <option value="sem-estoque" selected="@(Model.StatusSelecionado == "sem-estoque" ? "selected" : null)">Sem estoque</option>
+                        <option value="baixo" selected="@(Model.StatusSelecionado == "baixo" ? "selected" : null)">Estoque baixo (até 10)</option>
+                        <option value="normal" selected="@(Model.StatusSelecionado == "normal" ? "selected" : null)">Estoque normal</option>
+                    </select>
+                </div>
                 <div class="col-6 col-lg-2">
+                    <label for="dataInicial" class="form-label fw-semibold">Atualizado de</label>
+                    <input id="dataInicial" name="dataInicial" type="date" value="@Model.DataInicial" class="form-control" />
+                </div>
+                <div class="col-6 col-lg-2">
+                    <label for="dataFinal" class="form-label fw-semibold">Atualizado até</label>
+                    <input id="dataFinal" name="dataFinal" type="date" value="@Model.DataFinal" class="form-control" />
+                </div>
+                <div class="col-12 col-lg-2">
                     <label for="ordenacao" class="form-label fw-semibold">Ordenar quantidade</label>
                     <select id="ordenacao" name="ordenacao" class="form-select">
                         <option value="quantidade_desc" selected="@(Model.OrdenacaoSelecionada == "quantidade_desc" ? "selected" : null)">Maior primeiro</option>
                         <option value="quantidade_asc" selected="@(Model.OrdenacaoSelecionada == "quantidade_asc" ? "selected" : null)">Menor primeiro</option>
                     </select>
                 </div>
-                <div class="col-12 col-lg-2 d-flex gap-2">
-                    <button type="submit" class="btn btn-primary flex-grow-1">Buscar</button>
+                <div class="col-12 d-flex flex-wrap gap-2 align-items-center">
+                    <button type="submit" class="btn btn-primary">Buscar</button>
                     <a asp-action="Index" class="btn btn-outline-secondary">Limpar</a>
+                    <button type="submit" name="imprimir" value="bobina" class="btn btn-outline-primary">
+                        Imprimir bobinas
+                    </button>
+                    <button type="submit" name="imprimir" value="fardo" class="btn btn-outline-primary">
+                        Imprimir fardos
+                    </button>
+                    <span class="text-muted">@Model.Registros.Count insumo(s) encontrado(s)</span>
                 </div>
             </div>
         </div>
     </form>
+
+    @if (Model.Imprimir)
+    {
+        <style>
+            @@page {
+                size: landscape;
+                margin: 12mm;
+            }
+
+            @@media print {
+                .navbar,
+                footer,
+                form {
+                    display: none !important;
+                }
+
+                body,
+                .container {
+                    width: 100% !important;
+                    max-width: none !important;
+                    margin: 0 !important;
+                    padding: 0 !important;
+                    color: #000 !important;
+                    background: #fff !important;
+                }
+
+                .card {
+                    border: 0 !important;
+                    box-shadow: none !important;
+                }
+
+                table {
+                    width: 100% !important;
+                    font-size: 10pt;
+                }
+
+                th,
+                td {
+                    padding: 6px !important;
+                }
+            }
+        </style>
+        <script>
+            window.addEventListener("load", () => window.print());
+        </script>
+    }
 
     <div class="card shadow-sm border-0">
         <div class="card-body p-0">
@@ -78,7 +159,9 @@
                                     <td>
                                         @if (item.quantidade <= 10)
                                         {
-                                            <span class="badge bg-danger">@item.quantidade (Baixo)</span>
+                                            <span class="badge @(item.quantidade <= 0 ? "bg-secondary" : "bg-danger")">
+                                                @item.quantidade @(item.quantidade <= 0 ? "Sem estoque" : "Baixo")
+                                            </span>
                                         }
                                         else
                                         {

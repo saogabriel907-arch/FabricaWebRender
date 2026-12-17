@@ -19,6 +19,7 @@ namespace fabricawebrender.Models
         public string DataInicial { get; set; } = string.Empty;
         public string DataFinal { get; set; } = string.Empty;
         public string Status { get; set; } = string.Empty;
+        public string TipoRegistro { get; set; } = "ordens";
         public bool MostrarSemOrdem { get; set; }
         public string? ErroFiltro { get; set; }
     }

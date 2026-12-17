@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
+using FabricaWebRender.Helpers;
 
 namespace FabricaWebPortal.Controllers;
 
@@ -20,7 +21,12 @@ public class MateriaPrimaController : Controller
         _httpClientFactory = httpClientFactory;
     }
 
-    public async Task<IActionResult> Index(string? pesquisa, string? tipo)
+    public async Task<IActionResult> Index(
+        string? pesquisa,
+        string? tipo,
+        string? status,
+        string? dataInicial,
+        string? dataFinal)
     {
         string pesquisaSelecionada = pesquisa?.Trim() ?? string.Empty;
         if (pesquisaSelecionada.Length > 100)
@@ -28,7 +34,18 @@ public class MateriaPrimaController : Controller
             pesquisaSelecionada = pesquisaSelecionada[..100];
         }
 
-        string tipoSelecionado = tipo?.Trim() ?? string.Empty;
+        string statusSelecionado = status?.Trim().ToLowerInvariant() switch
+        {
+            "sem-saldo" => "sem-saldo",
+            "todos" => "todos",
+            _ => "com-saldo"
+        };
+        bool periodoValido = DateRangeFilter.TryParse(
+            dataInicial,
+            dataFinal,
+            out DateOnly? dataInicio,
+            out DateOnly? dataFim,
+            out string? erroFiltro);
         var materiasPrimas = new List<MateriaPrimaViewModel>();
         var historicoPorInsumo = new Dictionary<long, HistoricoMateriaPrimaViewModel>();
         var historicoPorNome = new Dictionary<string, HistoricoMateriaPrimaViewModel>(
@@ -61,7 +78,7 @@ public class MateriaPrimaController : Controller
                     string? categoriaMateriaPrima = NormalizarCategoriaMateriaPrima(categoria);
                     decimal quantidade = GetDecimal(element, "quantidade");
 
-                    if (categoriaMateriaPrima is null || quantidade <= 0)
+                    if (categoriaMateriaPrima is null)
                     {
                         continue;
                     }
@@ -167,6 +184,7 @@ public class MateriaPrimaController : Controller
                 item.DataFabricacao = FormatarData(entrada.DataFabricacao);
                 item.DataValidade = FormatarData(entrada.DataValidade);
                 item.NotaFiscal = entrada.NotaFiscal;
+                item.DataEntradaDate = ParseDataEntrada(entrada.DataEntrada);
             }
 
             estoqueExibido.Add(item);
@@ -178,20 +196,40 @@ public class MateriaPrimaController : Controller
             .Distinct(StringComparer.CurrentCultureIgnoreCase)
             .OrderBy(item => item, StringComparer.CurrentCultureIgnoreCase)
             .ToArray();
-        tipoSelecionado = tiposDisponiveis.FirstOrDefault(item =>
-            string.Equals(item, tipoSelecionado, StringComparison.CurrentCultureIgnoreCase)) ?? string.Empty;
+        string tipoSelecionado = tiposDisponiveis.FirstOrDefault(
+            item => string.Equals(item, tipo?.Trim(), StringComparison.CurrentCultureIgnoreCase))
+            ?? string.Empty;
 
         IEnumerable<MateriaPrimaViewModel> registrosFiltrados = estoqueExibido;
-        if (!string.IsNullOrWhiteSpace(tipoSelecionado))
+        if (statusSelecionado == "com-saldo")
         {
-            registrosFiltrados = registrosFiltrados.Where(item =>
-                string.Equals(item.Tipo, tipoSelecionado, StringComparison.CurrentCultureIgnoreCase));
+            registrosFiltrados = registrosFiltrados.Where(item => item.Quantidade > 0);
+        }
+        else if (statusSelecionado == "sem-saldo")
+        {
+            registrosFiltrados = registrosFiltrados.Where(item => item.Quantidade <= 0);
+        }
+
+        if (!string.IsNullOrEmpty(tipoSelecionado))
+        {
+            registrosFiltrados = registrosFiltrados.Where(
+                item => string.Equals(item.Tipo, tipoSelecionado, StringComparison.CurrentCultureIgnoreCase));
         }
 
         if (!string.IsNullOrWhiteSpace(pesquisaSelecionada))
         {
             registrosFiltrados = registrosFiltrados.Where(item =>
                 CorrespondePesquisa(item, pesquisaSelecionada));
+        }
+
+        if (periodoValido)
+        {
+            registrosFiltrados = registrosFiltrados.Where(item =>
+                DateRangeFilter.Contains(item.DataEntradaDate, dataInicio, dataFim));
+        }
+        else
+        {
+            registrosFiltrados = Enumerable.Empty<MateriaPrimaViewModel>();
         }
 
         return View(new MateriaPrimaPageViewModel
@@ -202,8 +240,32 @@ public class MateriaPrimaController : Controller
             TiposDisponiveis = tiposDisponiveis,
             Pesquisa = pesquisaSelecionada,
             TipoSelecionado = tipoSelecionado,
+            StatusSelecionado = statusSelecionado,
+            DataInicial = dataInicial ?? string.Empty,
+            DataFinal = dataFinal ?? string.Empty,
+            ErroFiltro = erroFiltro,
             TotalDisponivel = estoqueExibido.Count
         });
+    }
+
+    private static DateOnly? ParseDataEntrada(string value)
+    {
+        if (DateTimeOffset.TryParse(
+            value,
+            CultureInfo.GetCultureInfo("pt-BR"),
+            DateTimeStyles.AllowWhiteSpaces,
+            out DateTimeOffset instante))
+        {
+            return DateOnly.FromDateTime(instante.DateTime);
+        }
+
+        return DateTime.TryParse(
+            value,
+            CultureInfo.GetCultureInfo("pt-BR"),
+            DateTimeStyles.AllowWhiteSpaces,
+            out DateTime data)
+            ? DateOnly.FromDateTime(data)
+            : null;
     }
 
     private static bool CorrespondePesquisa(MateriaPrimaViewModel item, string pesquisa) =>
@@ -417,6 +479,7 @@ public sealed class MateriaPrimaViewModel
     public string Tipo { get; set; } = "-";
     public decimal Quantidade { get; set; }
     public string UnidadeMedida { get; set; } = "KG";
+    public DateOnly? DataEntradaDate { get; set; }
     public string Fornecedor { get; set; } = "-";
     public string Lote { get; set; } = "-";
     public string DataEntrada { get; set; } = "-";
@@ -443,4 +506,8 @@ public sealed class MateriaPrimaPageViewModel
     public string Pesquisa { get; init; } = string.Empty;
     public string TipoSelecionado { get; init; } = string.Empty;
     public int TotalDisponivel { get; init; }
+    public string StatusSelecionado { get; init; } = "com-saldo";
+    public string DataInicial { get; init; } = string.Empty;
+    public string DataFinal { get; init; } = string.Empty;
+    public string? ErroFiltro { get; init; }
 }

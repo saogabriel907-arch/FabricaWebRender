@@ -8,24 +8,29 @@
     <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
         <div>
             <h1 class="h2">Matérias-primas</h1>
-            <p class="text-muted mb-0">Somente insumos com saldo atual maior que zero.</p>
+            <p class="text-muted mb-0">Consulte o saldo e o histórico de entrada por tipo e período.</p>
         </div>
         <span class="badge rounded-pill text-bg-light border text-secondary fs-6">
             @Model.Registros.Count de @Model.TotalDisponivel item(ns)
         </span>
     </div>
 
+    @if (!string.IsNullOrWhiteSpace(Model.ErroFiltro))
+    {
+        <div class="alert alert-warning" role="alert">@Model.ErroFiltro</div>
+    }
+
     <form asp-action="Index" method="get" class="card border-0 shadow-sm mb-4">
         <div class="card-body">
             <h2 class="h5 mb-1">Buscar e filtrar matérias-primas</h2>
-            <p class="text-muted small mb-3">Pesquise por insumo, fornecedor, lote ou nota fiscal; filtre pelo tipo.</p>
+            <p class="text-muted small mb-3">Pesquise por insumo, fornecedor, lote ou nota fiscal; refine por tipo, saldo e período.</p>
             <div class="row g-3 align-items-end">
-                <div class="col-12 col-lg-6">
+                <div class="col-12 col-lg-4">
                     <label for="pesquisa" class="form-label fw-semibold">Buscar</label>
                     <input id="pesquisa" name="pesquisa" type="search" value="@Model.Pesquisa"
                            class="form-control" maxlength="100" placeholder="Nome, fornecedor, lote ou nota fiscal" />
                 </div>
-                <div class="col-12 col-sm-6 col-lg-3">
+                <div class="col-12 col-sm-6 col-lg-2">
                     <label for="tipo" class="form-label fw-semibold">Tipo</label>
                     <select id="tipo" name="tipo" class="form-select">
                         <option value="">Todos os tipos</option>
@@ -35,9 +40,26 @@
                         }
                     </select>
                 </div>
-                <div class="col-12 col-sm-6 col-lg-3 d-flex gap-2">
-                    <button type="submit" class="btn btn-primary flex-grow-1">Buscar</button>
-                    <a asp-action="Index" class="btn btn-outline-secondary">Limpar</a>
+                <div class="col-12 col-sm-6 col-lg-2">
+                    <label for="status" class="form-label fw-semibold">Situação do estoque</label>
+                    <select id="status" name="status" class="form-select">
+                        <option value="com-saldo" selected="@(Model.StatusSelecionado == "com-saldo" ? "selected" : null)">Com saldo</option>
+                        <option value="sem-saldo" selected="@(Model.StatusSelecionado == "sem-saldo" ? "selected" : null)">Sem saldo</option>
+                        <option value="todos" selected="@(Model.StatusSelecionado == "todos" ? "selected" : null)">Todas</option>
+                    </select>
+                </div>
+                <div class="col-6 col-lg-2">
+                    <label for="dataInicial" class="form-label fw-semibold">Entrada de</label>
+                    <input id="dataInicial" name="dataInicial" type="date" value="@Model.DataInicial" class="form-control" />
+                </div>
+                <div class="col-6 col-lg-2">
+                    <label for="dataFinal" class="form-label fw-semibold">Entrada até</label>
+                    <input id="dataFinal" name="dataFinal" type="date" value="@Model.DataFinal" class="form-control" />
+                </div>
+                <div class="col-12 d-flex flex-wrap gap-2">
+                    <button type="submit" class="btn btn-primary">Buscar</button>
+                    <a asp-action="Index" class="btn btn-outline-secondary">Limpar filtros</a>
+                    <span class="small text-muted align-self-center">Sem saldo é exibido quando selecionado.</span>
                 </div>
             </div>
         </div>
@@ -51,6 +73,7 @@
                     <th>Insumo</th>
                     <th>Tipo</th>
                     <th class="text-end">Estoque</th>
+                    <th>Situação</th>
                     <th>Unidade</th>
                     <th>Fornecedor</th>
                     <th>Lote</th>
@@ -70,6 +93,11 @@
                             <td><strong>@item.Nome</strong></td>
                             <td><span class="badge text-bg-info">@item.Tipo</span></td>
                             <td class="text-end fw-bold text-success">@item.Quantidade.ToString("N2")</td>
+                            <td>
+                                <span class="badge @(item.Quantidade > 0 ? "text-bg-success" : "text-bg-secondary")">
+                                    @(item.Quantidade > 0 ? "Com saldo" : "Sem saldo")
+                                </span>
+                            </td>
                             <td>@item.UnidadeMedida</td>
                             <td>@item.Fornecedor</td>
                             <td>@item.Lote</td>
@@ -83,7 +111,7 @@
                 else
                 {
                     <tr>
-                        <td colspan="11" class="text-center py-4">
+                        <td colspan="12" class="text-center py-4">
                             Nenhuma matéria-prima corresponde aos filtros selecionados.
                         </td>
                     </tr>

@@ -27,6 +27,11 @@
         <div class="alert alert-info" role="status">@Model.Mensagem</div>
     }
 
+    @if (!string.IsNullOrWhiteSpace(Model.ErroFiltro))
+    {
+        <div class="alert alert-warning" role="alert">@Model.ErroFiltro</div>
+    }
+
     <div class="row g-3 mb-4">
         <div class="col-6">
             <div class="card h-100 border-0 shadow-sm">
@@ -47,55 +52,72 @@
     </div>
 
     <form method="get" asp-controller="Amostras" asp-action="Index" class="mb-4">
-        <label for="pesquisa" class="form-label fw-semibold">Buscar por OP ou lote</label>
-        <div class="input-group">
-            <input id="pesquisa" name="pesquisa" value="@Model.Pesquisa" class="form-control"
-                   placeholder="Número da OP ou identificação do lote" />
-            <button class="btn btn-primary" type="submit">Aplicar filtros</button>
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <div class="row g-3 align-items-end">
+                    <div class="col-12 col-lg-4">
+                        <label for="pesquisa" class="form-label fw-semibold">Buscar por OP ou lote</label>
+                        <input id="pesquisa" name="pesquisa" value="@Model.Pesquisa" class="form-control"
+                               placeholder="Número da OP ou identificação do lote" />
+                    </div>
+                    <div class="col-12 col-sm-6 col-lg-2">
+                        <label for="tipo" class="form-label fw-semibold">Produto / tipo</label>
+                        <select id="tipo" name="tipo" class="form-select">
+                            <option value="">Todos os produtos</option>
+                            @foreach (string produto in Model.TiposDisponiveis)
+                            {
+                                <option value="@produto" selected="@(Model.TipoFiltro == produto ? "selected" : null)">@produto</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-12 col-sm-6 col-lg-2">
+                        <label for="status" class="form-label fw-semibold">Situação</label>
+                        <select id="status" name="status" class="form-select">
+                            <option value="" selected="@(string.IsNullOrEmpty(Model.StatusFiltro) ? "selected" : null)">
+                                Todas as situações
+                            </option>
+                            <option value="Pendente" selected="@(Model.StatusFiltro == "Pendente" ? "selected" : null)">Pendente</option>
+                            <option value="Separada" selected="@(Model.StatusFiltro == "Separada" ? "selected" : null)">Separada — pronta para envio</option>
+                            <option value="Enviada" selected="@(Model.StatusFiltro == "Enviada" ? "selected" : null)">Enviada</option>
+                            <option value="Laudo recebido" selected="@(Model.StatusFiltro == "Laudo recebido" ? "selected" : null)">Laudo recebido</option>
+                            <option value="Encerrada" selected="@(Model.StatusFiltro == "Encerrada" ? "selected" : null)">Encerrada</option>
+                            <option value="Dispensada" selected="@(Model.StatusFiltro == "Dispensada" ? "selected" : null)">Dispensada</option>
+                        </select>
+                    </div>
+                    <div class="col-6 col-lg-2">
+                        <label for="dataInicial" class="form-label fw-semibold">OP aberta de</label>
+                        <input id="dataInicial" name="dataInicial" type="date" value="@Model.DataInicial" class="form-control" />
+                    </div>
+                    <div class="col-6 col-lg-2">
+                        <label for="dataFinal" class="form-label fw-semibold">OP aberta até</label>
+                        <input id="dataFinal" name="dataFinal" type="date" value="@Model.DataFinal" class="form-control" />
+                    </div>
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-3 mt-3">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="mostrarDispensadas"
+                               name="mostrarDispensadas" value="true"
+                               checked="@(Model.MostrarDispensadas ? "checked" : null)" />
+                        <label class="form-check-label" for="mostrarDispensadas">Mostrar dispensadas</label>
+                    </div>
+                    <button class="btn btn-primary" type="submit">Aplicar filtros</button>
+                    @if (!string.IsNullOrWhiteSpace(Model.Pesquisa) ||
+                         !string.IsNullOrEmpty(Model.StatusFiltro) ||
+                         !string.IsNullOrEmpty(Model.TipoFiltro) ||
+                         !string.IsNullOrEmpty(Model.DataInicial) ||
+                         !string.IsNullOrEmpty(Model.DataFinal) ||
+                         Model.MostrarDispensadas)
+                    {
+                        <a asp-controller="Amostras" asp-action="Index" class="btn btn-outline-secondary">
+                            Limpar filtros
+                        </a>
+                    }
+                </div>
+            </div>
         </div>
-        <div class="mt-3">
-            <label for="status" class="form-label fw-semibold">Filtrar por situação</label>
-            <select id="status" name="status" class="form-select">
-                <option value="" selected="@(string.IsNullOrEmpty(Model.StatusFiltro) ? "selected" : null)">
-                    Todas as situações
-                </option>
-                <option value="Pendente" selected="@(Model.StatusFiltro == "Pendente" ? "selected" : null)">
-                    Pendente
-                </option>
-                <option value="Separada" selected="@(Model.StatusFiltro == "Separada" ? "selected" : null)">
-                    Separada — pronta para envio
-                </option>
-                <option value="Enviada" selected="@(Model.StatusFiltro == "Enviada" ? "selected" : null)">
-                    Enviada
-                </option>
-                <option value="Laudo recebido" selected="@(Model.StatusFiltro == "Laudo recebido" ? "selected" : null)">
-                    Laudo recebido
-                </option>
-                <option value="Encerrada" selected="@(Model.StatusFiltro == "Encerrada" ? "selected" : null)">
-                    Encerrada
-                </option>
-                <option value="Dispensada" selected="@(Model.StatusFiltro == "Dispensada" ? "selected" : null)">
-                    Dispensada
-                </option>
-            </select>
-        </div>
-        <div class="form-check mt-2">
-            <input class="form-check-input" type="checkbox" id="mostrarDispensadas"
-                   name="mostrarDispensadas" value="true"
-                   checked="@(Model.MostrarDispensadas ? "checked" : null)" />
-            <label class="form-check-label" for="mostrarDispensadas">Mostrar dispensadas</label>
-        </div>
-        @if (!string.IsNullOrWhiteSpace(Model.Pesquisa) ||
-             !string.IsNullOrEmpty(Model.StatusFiltro) ||
-             Model.MostrarDispensadas)
-        {
-            <a asp-controller="Amostras" asp-action="Index" class="btn btn-outline-secondary mt-2">
-                Limpar filtros
-            </a>
-        }
     </form>
 
-    @if (Model.Amostras.Count == 0)
+    @if (string.IsNullOrWhiteSpace(Model.ErroFiltro) && Model.Amostras.Count == 0)
     {
         <div class="alert alert-light border">
             Nenhuma OP encontrada com os filtros atuais. Para consultar uma OP dispensada, marque “Mostrar dispensadas”.

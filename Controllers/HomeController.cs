@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using System.Text.RegularExpressions;
+using FabricaWebRender.Helpers;
 using FabricaWebRender.Models;
 using FabricaWebRender.Services;
 
@@ -7,6 +8,10 @@ namespace FabricaWebRender.Controllers
 {
     public class HomeController : Controller
     {
+        private static readonly TimeZoneInfo FusoBrasilia =
+            TimeZoneInfo.FindSystemTimeZoneById(
+                OperatingSystem.IsWindows() ? "E. South America Standard Time" : "America/Sao_Paulo");
+
         private readonly SupabaseEstoqueService _estoqueService;
 
         public HomeController(SupabaseEstoqueService estoqueService)
@@ -19,22 +24,87 @@ namespace FabricaWebRender.Controllers
             return RedirectToAction("Index", "Estoque");
         }
 
-        public async Task<IActionResult> Privacy(CancellationToken cancellationToken)
+        public async Task<IActionResult> Privacy(
+            string? tipo,
+            string? status,
+            string? dataInicial,
+            string? dataFinal,
+            CancellationToken cancellationToken)
         {
+            bool periodoValido = DateRangeFilter.TryParse(
+                dataInicial,
+                dataFinal,
+                out DateOnly? dataInicio,
+                out DateOnly? dataFim,
+                out string? erroFiltro);
             var estoque = await _estoqueService.ObterEstoqueAsync(cancellationToken);
-            var bobinas = estoque
+            var todasBobinas = estoque
                 .Where(item =>
                     item.nome.Contains("film", StringComparison.OrdinalIgnoreCase) ||
                     item.nome.Contains("bobina", StringComparison.OrdinalIgnoreCase) ||
                     item.categoria.Contains("film", StringComparison.OrdinalIgnoreCase) ||
                     item.categoria.Contains("bobina", StringComparison.OrdinalIgnoreCase))
                 .Select(CalcularProducao)
-                .OrderByDescending(item => item.EstoqueAtualKg)
                 .ToList();
 
+            string[] tiposDisponiveis = todasBobinas
+                .Select(item => item.GramaturaIdentificada)
+                .Distinct(StringComparer.CurrentCultureIgnoreCase)
+                .OrderBy(item => item, StringComparer.CurrentCultureIgnoreCase)
+                .ToArray();
+            string tipoSelecionado = tiposDisponiveis.FirstOrDefault(
+                item => string.Equals(item, tipo?.Trim(), StringComparison.CurrentCultureIgnoreCase))
+                ?? string.Empty;
+            string statusSelecionado = status?.Trim().ToLowerInvariant() switch
+            {
+                "com-estoque" => "com-estoque",
+                "sem-estoque" => "sem-estoque",
+                _ => "todos"
+            };
+
+            IEnumerable<BobinaProducaoViewModel> bobinasFiltradas = todasBobinas;
+            if (!string.IsNullOrEmpty(tipoSelecionado))
+            {
+                bobinasFiltradas = bobinasFiltradas.Where(
+                    item => string.Equals(item.GramaturaIdentificada, tipoSelecionado, StringComparison.CurrentCultureIgnoreCase));
+            }
+
+            if (statusSelecionado == "com-estoque")
+            {
+                bobinasFiltradas = bobinasFiltradas.Where(item => item.EstoqueAtualKg > 0);
+            }
+            else if (statusSelecionado == "sem-estoque")
+            {
+                bobinasFiltradas = bobinasFiltradas.Where(item => item.EstoqueAtualKg <= 0);
+            }
+
+            if (periodoValido)
+            {
+                bobinasFiltradas = bobinasFiltradas.Where(item =>
+                {
+                    DateOnly? dataAtualizacao = item.AtualizadoEm.HasValue
+                        ? DateOnly.FromDateTime(item.AtualizadoEm.Value.DateTime)
+                        : null;
+                    return DateRangeFilter.Contains(dataAtualizacao, dataInicio, dataFim);
+                });
+            }
+            else
+            {
+                bobinasFiltradas = Enumerable.Empty<BobinaProducaoViewModel>();
+            }
+
+            List<BobinaProducaoViewModel> bobinas = bobinasFiltradas
+                .OrderByDescending(item => item.EstoqueAtualKg)
+                .ToList();
             var model = new SimuladorProducaoViewModel
             {
                 Bobinas = bobinas,
+                TiposDisponiveis = tiposDisponiveis,
+                TipoSelecionado = tipoSelecionado,
+                StatusSelecionado = statusSelecionado,
+                DataInicial = dataInicial ?? string.Empty,
+                DataFinal = dataFinal ?? string.Empty,
+                ErroFiltro = erroFiltro,
                 EstoqueTotalKg = bobinas.Sum(item => item.EstoqueAtualKg),
                 TotalFardosEstimados = bobinas.Sum(item => item.FardosEstimados),
                 TotalLeiteEstimadoKg = bobinas.Sum(item => item.LeiteEstimadoKg)
@@ -84,6 +154,9 @@ namespace FabricaWebRender.Controllers
                 GramaturaIdentificada = gramatura,
                 ConsumoBobinaKgPorFardo = consumoBobinaKgPorFardo,
                 EstoqueAtualKg = estoqueKg,
+                AtualizadoEm = bobina.atualizado_em.HasValue
+                    ? TimeZoneInfo.ConvertTime(bobina.atualizado_em.Value, FusoBrasilia)
+                    : null,
                 FardosEstimados = fardosEstimados,
                 LeiteKgPorFardo = leiteKgPorFardo,
                 LeiteEstimadoKg = fardosEstimados * leiteKgPorFardo
