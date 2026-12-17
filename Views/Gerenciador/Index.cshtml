@@ -523,7 +523,10 @@
                                         <div class="col-6"><label class="form-label">Unidade</label><input class="form-control form-control-sm" name="UnidadeMedida" value="@item.Unidade" maxlength="20" required /></div>
                                         <div class="col-6"><label class="form-label">Saldo</label><input class="form-control form-control-sm" name="Quantidade" type="number" min="0" step="0.01" value="@item.Quantidade.ToString(System.Globalization.CultureInfo.InvariantCulture)" required /></div>
                                         <div class="col-6"><label class="form-label">Mínimo</label><input class="form-control form-control-sm" name="EstoqueMinimo" type="number" min="0" step="0.01" value="@item.EstoqueMinimo.ToString(System.Globalization.CultureInfo.InvariantCulture)" required /></div>
-                                        <div class="col-12"><label><input type="checkbox" name="Ativo" value="true" checked="@item.Ativo" /> Ativo</label></div>
+                                        <div class="col-12">
+                                            <label><input type="checkbox" name="Ativo" value="true" checked="@item.Ativo" /> Ativo</label>
+                                            <input type="hidden" name="Ativo" value="false" />
+                                        </div>
                                         <div class="col-12"><button class="btn btn-sm btn-primary" type="submit" disabled="@(!Model.PodeEscrever)">Salvar alterações</button></div>
                                     </form>
                                 </details>
