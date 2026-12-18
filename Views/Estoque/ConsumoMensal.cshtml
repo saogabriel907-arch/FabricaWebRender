@@ -35,7 +35,7 @@
                 <div class="col-12 col-md-4">
                     <label class="form-label" for="categoria">Categoria</label>
                     <select class="form-select" id="categoria" name="categoria">
-                        <option value="Todos" selected="@(Model.Categoria == "Todos" ? "selected" : null)">Bobinas e fardos</option>
+                        <option value="Embalagens" selected="@(Model.Categoria == "Embalagens" ? "selected" : null)">Bobinas e fardos</option>
                         <option value="Bobinas" selected="@(Model.Categoria == "Bobinas" ? "selected" : null)">Bobinas</option>
                         <option value="Fardos" selected="@(Model.Categoria == "Fardos" ? "selected" : null)">Fardos</option>
                     </select>
@@ -48,7 +48,7 @@
     </section>
 
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <span class="text-muted">@Model.Mes.ToString("D2")/@Model.Ano — @(Model.Categoria == "Todos" ? "Bobinas e fardos" : Model.Categoria)</span>
+        <span class="text-muted">@Model.Mes.ToString("D2")/@Model.Ano — @(Model.Categoria == "Embalagens" ? "Bobinas e fardos" : Model.Categoria)</span>
         <a asp-action="ExportarConsumoMensal"
            asp-route-mes="@Model.Mes"
            asp-route-ano="@Model.Ano"

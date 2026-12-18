@@ -929,6 +929,8 @@ public sealed class GerenciadorEstoqueService
         string nomeInsumo = movimento.Insumo ?? string.Empty;
         return categoria switch
         {
+            "Embalagens" => CategoriaCorresponde(movimento, "Bobinas") ||
+                CategoriaCorresponde(movimento, "Fardos"),
             "Bobinas" => categoriaInsumo.Contains("bobina", StringComparison.OrdinalIgnoreCase) ||
                 nomeInsumo.Contains("film", StringComparison.OrdinalIgnoreCase),
             "Fardos" => categoriaInsumo.Contains("fardo", StringComparison.OrdinalIgnoreCase) ||

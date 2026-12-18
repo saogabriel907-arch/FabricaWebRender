@@ -347,7 +347,7 @@ namespace FabricaWebPortal.Controllers
         private static bool ValidarFiltroConsumo(int mes, int ano, string categoria) =>
             mes is >= 1 and <= 12 &&
             ano is >= 2000 and <= 2100 &&
-            categoria is "Todos" or "Bobinas" or "Fardos" or "MateriaPrima";
+            categoria is "Embalagens" or "Bobinas" or "Fardos";
 
         private static byte[] CriarPlanilhaEstoque(IReadOnlyList<InsumoEstoqueViewModel> registros)
         {
