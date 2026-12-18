@@ -572,8 +572,10 @@ public sealed class GerenciadorEstoqueService
             }
         }
 
-        GerenciadorConsumoMensalViewModel[] itens = movimentos
+        MovimentacaoDto[] movimentosFiltrados = movimentos
             .Where(item => CategoriaCorresponde(item, categoria))
+            .ToArray();
+        GerenciadorConsumoMensalViewModel[] itens = movimentosFiltrados
             .GroupBy(item => new
             {
                 item.IdInsumo,
@@ -586,7 +588,8 @@ public sealed class GerenciadorEstoqueService
                 Insumo = grupo.Key.Insumo ?? string.Empty,
                 Categoria = grupo.Key.Categoria ?? string.Empty,
                 Unidade = grupo.Key.UnidadeMedida ?? string.Empty,
-                Quantidade = grupo.Sum(item => item.QuantidadeConsumida)
+                Quantidade = grupo.Sum(item => item.QuantidadeConsumida),
+                Movimentacoes = grupo.LongCount()
             })
             .OrderByDescending(item => item.Quantidade)
             .ThenBy(item => item.Insumo, StringComparer.OrdinalIgnoreCase)
@@ -597,6 +600,7 @@ public sealed class GerenciadorEstoqueService
             Mes = mes,
             Ano = ano,
             Categoria = categoria,
+            TotalMovimentacoes = movimentosFiltrados.LongLength,
             Itens = itens
         };
     }

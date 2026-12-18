@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Mvc;
 using ClosedXML.Excel;
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using FabricaWebRender.Models;
+using FabricaWebRender.Services;
 
 namespace FabricaWebPortal.Controllers
 {
@@ -13,10 +15,17 @@ namespace FabricaWebPortal.Controllers
                 OperatingSystem.IsWindows() ? "E. South America Standard Time" : "America/Sao_Paulo");
 
         private readonly IHttpClientFactory _httpClientFactory;
+        private readonly GerenciadorEstoqueService _gerenciadorEstoqueService;
+        private readonly ILogger<EstoqueController> _logger;
 
-        public EstoqueController(IHttpClientFactory httpClientFactory)
+        public EstoqueController(
+            IHttpClientFactory httpClientFactory,
+            GerenciadorEstoqueService gerenciadorEstoqueService,
+            ILogger<EstoqueController> logger)
         {
             _httpClientFactory = httpClientFactory;
+            _gerenciadorEstoqueService = gerenciadorEstoqueService;
+            _logger = logger;
         }
 
         public async Task<IActionResult> Index(
@@ -207,6 +216,138 @@ namespace FabricaWebPortal.Controllers
                 Imprimir = modoImpressao
             });
         }
+
+        [HttpGet]
+        public async Task<IActionResult> ConsumoMensal(
+            int? mes,
+            int? ano,
+            string? categoria,
+            CancellationToken cancellationToken)
+        {
+            int mesSelecionado = mes ?? DateTime.Today.Month;
+            int anoSelecionado = ano ?? DateTime.Today.Year;
+            string categoriaSelecionada = categoria ?? "Todos";
+            if (!ValidarFiltroConsumo(mesSelecionado, anoSelecionado, categoriaSelecionada))
+            {
+                return BadRequest("Mês, ano ou categoria do relatório inválidos.");
+            }
+
+            try
+            {
+                return View(await _gerenciadorEstoqueService.ObterConsumoMensalAsync(
+                    mesSelecionado,
+                    anoSelecionado,
+                    categoriaSelecionada,
+                    cancellationToken));
+            }
+            catch (InvalidOperationException ex)
+            {
+                _logger.LogError(ex, "Configuração inválida ao carregar o painel público de consumo.");
+                return StatusCode(StatusCodes.Status503ServiceUnavailable, "O relatório de consumo não está configurado.");
+            }
+            catch (HttpRequestException ex)
+            {
+                _logger.LogError(ex, "Falha ao carregar o painel público de consumo.");
+                return StatusCode(StatusCodes.Status502BadGateway, "Não foi possível carregar o relatório de consumo.");
+            }
+            catch (JsonException ex)
+            {
+                _logger.LogError(ex, "Resposta inválida ao carregar o painel público de consumo.");
+                return StatusCode(StatusCodes.Status502BadGateway, "O serviço de dados retornou informações inválidas.");
+            }
+            catch (InvalidDataException ex)
+            {
+                _logger.LogError(ex, "Dados inválidos ao carregar o painel público de consumo.");
+                return StatusCode(StatusCodes.Status502BadGateway, "O serviço de dados retornou informações inválidas.");
+            }
+            catch (TaskCanceledException ex)
+            {
+                _logger.LogError(ex, "A consulta do painel público de consumo excedeu o tempo limite.");
+                return StatusCode(StatusCodes.Status504GatewayTimeout, "A consulta do relatório excedeu o tempo limite.");
+            }
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> ExportarConsumoMensal(
+            int mes,
+            int ano,
+            string categoria,
+            CancellationToken cancellationToken)
+        {
+            if (!ValidarFiltroConsumo(mes, ano, categoria))
+            {
+                return BadRequest("Mês, ano ou categoria do relatório inválidos.");
+            }
+
+            try
+            {
+                GerenciadorConsumoMensalPageViewModel relatorio =
+                    await _gerenciadorEstoqueService.ObterConsumoMensalAsync(
+                        mes,
+                        ano,
+                        categoria,
+                        cancellationToken);
+                using var workbook = new XLWorkbook();
+                var planilha = workbook.Worksheets.Add("Consumo mensal");
+                string[] cabecalhos = { "Insumo", "Categoria", "Quantidade consumida", "Unidade", "Movimentações" };
+                for (int coluna = 0; coluna < cabecalhos.Length; coluna++)
+                {
+                    planilha.Cell(1, coluna + 1).Value = cabecalhos[coluna];
+                }
+
+                for (int indice = 0; indice < relatorio.Itens.Count; indice++)
+                {
+                    GerenciadorConsumoMensalViewModel item = relatorio.Itens[indice];
+                    int linha = indice + 2;
+                    planilha.Cell(linha, 1).Value = item.Insumo;
+                    planilha.Cell(linha, 2).Value = item.Categoria;
+                    planilha.Cell(linha, 3).Value = item.Quantidade;
+                    planilha.Cell(linha, 4).Value = item.Unidade;
+                    planilha.Cell(linha, 5).Value = item.Movimentacoes;
+                }
+
+                planilha.Range(1, 1, 1, cabecalhos.Length).Style.Font.Bold = true;
+                planilha.SheetView.FreezeRows(1);
+                planilha.Column(3).Style.NumberFormat.Format = "#,##0.00";
+                planilha.Columns().AdjustToContents();
+                using var stream = new MemoryStream();
+                workbook.SaveAs(stream);
+                return File(
+                    stream.ToArray(),
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    $"Consumo_{ano}_{mes:D2}_{categoria}.xlsx");
+            }
+            catch (InvalidOperationException ex)
+            {
+                _logger.LogError(ex, "Configuração inválida ao exportar o painel público de consumo.");
+                return StatusCode(StatusCodes.Status503ServiceUnavailable, "O relatório de consumo não está configurado.");
+            }
+            catch (HttpRequestException ex)
+            {
+                _logger.LogError(ex, "Falha ao exportar o painel público de consumo.");
+                return StatusCode(StatusCodes.Status502BadGateway, "Não foi possível exportar o relatório de consumo.");
+            }
+            catch (JsonException ex)
+            {
+                _logger.LogError(ex, "Resposta inválida ao exportar o painel público de consumo.");
+                return StatusCode(StatusCodes.Status502BadGateway, "O serviço de dados retornou informações inválidas.");
+            }
+            catch (InvalidDataException ex)
+            {
+                _logger.LogError(ex, "Dados inválidos ao exportar o painel público de consumo.");
+                return StatusCode(StatusCodes.Status502BadGateway, "O serviço de dados retornou informações inválidas.");
+            }
+            catch (TaskCanceledException ex)
+            {
+                _logger.LogError(ex, "A exportação do painel público de consumo excedeu o tempo limite.");
+                return StatusCode(StatusCodes.Status504GatewayTimeout, "A exportação excedeu o tempo limite.");
+            }
+        }
+
+        private static bool ValidarFiltroConsumo(int mes, int ano, string categoria) =>
+            mes is >= 1 and <= 12 &&
+            ano is >= 2000 and <= 2100 &&
+            categoria is "Todos" or "Bobinas" or "Fardos" or "MateriaPrima";
 
         private static byte[] CriarPlanilhaEstoque(IReadOnlyList<InsumoEstoqueViewModel> registros)
         {

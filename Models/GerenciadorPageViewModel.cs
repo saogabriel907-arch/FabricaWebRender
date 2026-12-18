@@ -171,6 +171,7 @@ public sealed class GerenciadorConsumoMensalPageViewModel
     public int Mes { get; init; }
     public int Ano { get; init; }
     public string Categoria { get; init; } = "Todos";
+    public long TotalMovimentacoes { get; init; }
     public IReadOnlyList<GerenciadorConsumoMensalViewModel> Itens { get; init; } =
         Array.Empty<GerenciadorConsumoMensalViewModel>();
     public string? Erro { get; init; }
@@ -182,6 +183,7 @@ public sealed class GerenciadorConsumoMensalViewModel
     public string Categoria { get; init; } = string.Empty;
     public decimal Quantidade { get; init; }
     public string Unidade { get; init; } = string.Empty;
+    public long Movimentacoes { get; init; }
 }
 
 public sealed class GerenciadorRelatorioProducaoPageViewModel
